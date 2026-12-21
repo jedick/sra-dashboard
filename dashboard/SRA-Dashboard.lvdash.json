@@ -1,0 +1,348 @@
+{
+  "datasets": [
+    {
+      "name": "8d938f9f",
+      "displayName": "bronze",
+      "config": {
+        "version": "1.1",
+        "source": "sra_dashboard.default.bronze",
+        "dimensions": [
+          {
+            "expr": "source.*"
+          }
+        ],
+        "measures": [
+          {
+            "name": "count",
+            "expr": "COUNT(*)",
+            "comment": "Represents the total number of rows in the dataset. Use this measure to count all",
+            "displayName": "Count"
+          },
+          {
+            "name": "group_total",
+            "expr": "COUNT(*)",
+            "partition": {
+              "exclude": [
+                "assay_type",
+                "instrument"
+              ]
+            }
+          },
+          {
+            "name": "pct_of_group",
+            "expr": "100.0 * MEASURE(count) / MEASURE(group_total)"
+          }
+        ]
+      }
+    }
+  ],
+  "pages": [
+    {
+      "name": "ccec02fb",
+      "displayName": "Overview",
+      "layout": [
+        {
+          "widget": {
+            "name": "count_group_by_selector",
+            "spec": {
+              "version": 2,
+              "selection": {
+                "defaultSelection": {
+                  "values": {
+                    "dataType": "STRING",
+                    "values": [
+                      {
+                        "value": "`dashboards/01f1f6188e201952a6a9c260d8f0a442/datasets/01f1fcffcd95138b8e5e024c2762fe0e`.`geo_loc_name_country_calc`"
+                      }
+                    ]
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "showDescription": false,
+                "title": {
+                  "value": "Counts by",
+                  "fields": []
+                }
+              },
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "variableName": "count_group_by"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 3,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "color_by_selector",
+            "spec": {
+              "version": 2,
+              "selection": {
+                "defaultSelection": {
+                  "values": {
+                    "dataType": "STRING",
+                    "values": [
+                      {
+                        "value": "`dashboards/01f1f6188e201952a6a9c260d8f0a442/datasets/01f1fcffcd95138b8e5e024c2762fe0e`.`instrument`"
+                      }
+                    ]
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Color by",
+                  "fields": []
+                }
+              },
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "variableName": "color_by"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 0,
+            "width": 3,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "counts_by_group",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "8d938f9f",
+                  "fields": [
+                    {
+                      "name": "measure(count)",
+                      "expression": "MEASURE(`count`)"
+                    },
+                    {
+                      "name": "$count_group_by",
+                      "variable": "count_group_by"
+                    }
+                  ],
+                  "disaggregated": false,
+                  "orders": [
+                    {
+                      "direction": "DESC",
+                      "expression": "MEASURE(`count`)"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Count of Accessions",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "measure(count)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "$count_group_by",
+                  "scale": {
+                    "categorySize": {
+                      "number": 20,
+                      "type": "number-of-categories"
+                    },
+                    "type": "categorical",
+                    "sort": {
+                      "by": "measure-reversed",
+                      "measure": {
+                        "fieldName": "measure(count)"
+                      }
+                    }
+                  }
+                },
+                "extra": [
+                  {
+                    "fieldName": "measure(count)",
+                    "displayName": "Count"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 3,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "e9b2cdf5",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "8d938f9f",
+                  "fields": [
+                    {
+                      "name": "$color_by",
+                      "variable": "color_by"
+                    },
+                    {
+                      "name": "measure(count)",
+                      "expression": "MEASURE(`count`)"
+                    },
+                    {
+                      "name": "measure(pct_of_group)",
+                      "expression": "MEASURE(`pct_of_group`)"
+                    },
+                    {
+                      "name": "$count_group_by",
+                      "variable": "count_group_by"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Percentage of Accessions",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "measure(pct_of_group)",
+                  "displayName": "Percent",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "$count_group_by",
+                  "scale": {
+                    "categorySize": {
+                      "number": 20,
+                      "type": "number-of-categories"
+                    },
+                    "type": "categorical",
+                    "sort": {
+                      "by": "natural-order"
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "$color_by",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "extra": [
+                  {
+                    "fieldName": "measure(count)",
+                    "displayName": "Count"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 1,
+            "width": 8,
+            "height": 8
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "widgetHeaderAlignment": "ALIGNMENT_UNSPECIFIED"
+    },
+    "applyModeEnabled": false
+  },
+  "variables": [
+    {
+      "name": "count_group_by",
+      "displayName": "count_group_by",
+      "field": {
+        "options": [
+          {
+            "expression": "`8d938f9f`.`geo_loc_name_country_calc`"
+          },
+          {
+            "expression": "`8d938f9f`.`center_name`"
+          }
+        ]
+      }
+    },
+    {
+      "name": "color_by",
+      "displayName": "color_by",
+      "field": {
+        "options": [
+          {
+            "expression": "`8d938f9f`.`assay_type`"
+          },
+          {
+            "expression": "`8d938f9f`.`instrument`"
+          }
+        ]
+      }
+    },
+    {
+      "name": "x_axis_metric",
+      "displayName": "x_axis_metric",
+      "field": {
+        "options": [
+          {
+            "expression": "MEASURE(`8d938f9f`.`count`)"
+          },
+          {
+            "expression": "MEASURE(`8d938f9f`.`pct_of_group`)"
+          }
+        ]
+      }
+    }
+  ]
+}
