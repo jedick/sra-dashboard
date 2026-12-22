@@ -1,0 +1,23 @@
+<div id="dashboard-content" style="height: calc(100vh - 40px)"></div>
+<script type="module">
+  import { DatabricksDashboard } from
+    "https://cdn.jsdelivr.net/npm/@databricks/aibi-client@2.0.0/+esm";
+
+  const TOKEN_URL = "https://YOUR-ID.lambda-url.YOUR-REGION.on.aws/";
+
+  async function getToken() {
+    const res = await fetch(TOKEN_URL);
+    if (!res.ok) throw new Error(`Token request failed: ${res.status}`);
+    return (await res.json()).token;
+  }
+
+  const dashboard = new DatabricksDashboard({
+    instanceUrl: "INSTANCE_URL",
+    workspaceId: "WORKSPACE_ID",
+    dashboardId: "DASHBOARD_ID",
+    token: await getToken(),
+    getNewToken: getToken,
+    container: document.getElementById("dashboard-content"),
+  });
+  dashboard.initialize();
+</script>
