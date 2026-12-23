@@ -33,6 +33,13 @@
           }
         ]
       }
+    },
+    {
+      "name": "72a540ce",
+      "displayName": "gold_counts_ordered",
+      "queryLines": [
+        "SELECT * FROM sra_dashboard.default.gold_counts ORDER BY sort_order;"
+      ]
     }
   ],
   "pages": [
@@ -65,7 +72,7 @@
           },
           "position": {
             "x": 0,
-            "y": 0,
+            "y": 1,
             "width": 3,
             "height": 1
           }
@@ -95,7 +102,7 @@
           },
           "position": {
             "x": 3,
-            "y": 0,
+            "y": 1,
             "width": 3,
             "height": 1
           }
@@ -173,7 +180,7 @@
           },
           "position": {
             "x": 0,
-            "y": 1,
+            "y": 2,
             "width": 3,
             "height": 8
           }
@@ -287,9 +294,295 @@
           },
           "position": {
             "x": 3,
-            "y": 1,
+            "y": 2,
             "width": 8,
             "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "snapshot-date",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "72a540ce",
+                  "fields": [
+                    {
+                      "name": "daily(snapshot_date)",
+                      "expression": "DATE_TRUNC(\"DAY\", `snapshot_date`)"
+                    }
+                  ],
+                  "disaggregated": false,
+                  "orders": [
+                    {
+                      "direction": "DESC",
+                      "expression": "DATE_TRUNC(\"DAY\", `snapshot_date`)"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": false,
+                "showDescription": true,
+                "title": {
+                  "value": "Date",
+                  "fields": []
+                },
+                "description": {
+                  "value": "Snapshot date",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "period": {
+                  "fieldName": "daily(snapshot_date)",
+                  "style": {
+                    "fontWeight": 400,
+                    "fontStyle": "normal"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 0,
+            "width": 3,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "accessions",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "72a540ce",
+                  "fields": [
+                    {
+                      "name": "accessions",
+                      "expression": "`accessions`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": false,
+                "showDescription": true,
+                "title": {
+                  "value": "Accessions",
+                  "fields": []
+                },
+                "description": {
+                  "value": "Accessions",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "accessions"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 2,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "date-range",
+            "queries": [
+              {
+                "name": "dashboards/01f1fdf822f5188faaddedbfc8e1cbfa/datasets/01f1feb402051b2587889244f1acde30_date_range",
+                "query": {
+                  "datasetName": "72a540ce",
+                  "fields": [
+                    {
+                      "name": "date_range",
+                      "expression": "`date_range`"
+                    },
+                    {
+                      "name": "date_range_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    },
+                    {
+                      "name": "count(date_range)",
+                      "expression": "COUNT(`date_range`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "scale": {
+                "type": "categorical",
+                "sort": {
+                  "by": "measure",
+                  "measure": {
+                    "fieldName": "count(date_range)",
+                    "queryName": "dashboards/01f1fdf822f5188faaddedbfc8e1cbfa/datasets/01f1feb402051b2587889244f1acde30_date_range"
+                  }
+                }
+              },
+              "disallowAll": true,
+              "selection": {
+                "defaultSelection": {
+                  "values": {
+                    "dataType": "STRING",
+                    "values": [
+                      {
+                        "value": "All time"
+                      }
+                    ]
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Date range",
+                  "fields": []
+                }
+              },
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "date_range",
+                    "queryName": "dashboards/01f1fdf822f5188faaddedbfc8e1cbfa/datasets/01f1feb402051b2587889244f1acde30_date_range"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 1,
+            "width": 3,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "3fd0c7ed",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "72a540ce",
+                  "fields": [
+                    {
+                      "name": "biosamples",
+                      "expression": "`biosamples`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": false,
+                "showDescription": true,
+                "title": {
+                  "value": "Accessions",
+                  "fields": []
+                },
+                "description": {
+                  "value": "Biosamples",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "biosamples"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 0,
+            "width": 2,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "021c9cc4",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "72a540ce",
+                  "fields": [
+                    {
+                      "name": "bioprojects",
+                      "expression": "`bioprojects`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": false,
+                "showDescription": true,
+                "title": {
+                  "value": "Accessions",
+                  "fields": []
+                },
+                "description": {
+                  "value": "Bioprojects",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "bioprojects"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 0,
+            "width": 2,
+            "height": 1
           }
         }
       ],
