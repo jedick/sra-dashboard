@@ -85,6 +85,8 @@ The detailed instructions below are for a dashboard viewer at https://example.or
 
 ## Links
 
-[NCBI SRA | AWS Registry of Open Data](https://registry.opendata.aws/ncbi-sra/)
-[Basic dashboard embedding | Databricks](https://docs.databricks.com/aws/en/dashboards/share/embedding/basic)
-[Dashboard embedding for external users | Databricks](https://docs.databricks.com/aws/en/dashboards/share/embedding/external-embed)
+[NCBI SRA | AWS Registry of Open Data](https://registry.opendata.aws/ncbi-sra/) - S3 buckets for SRA data and metadata
+[BioSample attributes | NCBI](https://www.ncbi.nlm.nih.gov/biosample/docs/attributes/) - List of more than 1000 recognized attributes from BioSample packages
+[Basic dashboard embedding | Databricks](https://docs.databricks.com/aws/en/dashboards/share/embedding/basic) - Easy deployment, but requires Databricks login
+[Dashboard embedding for external users | Databricks](https://docs.databricks.com/aws/en/dashboards/share/embedding/external-embed) - More complex setup, no Databricks login required
+[Local metric views | Databricks](https://docs.databricks.com/aws/en/dashboards/manage/data-modeling/local-metric-views) - Data sources with flexible grouping and filtering, useful for dashboards

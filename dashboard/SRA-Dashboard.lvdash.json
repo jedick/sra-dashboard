@@ -1,27 +1,27 @@
 {
   "datasets": [
     {
-      "name": "sra_gold_agg",
-      "displayName": "SRA Gold Aggregates",
+      "name": "sra_accession_groups",
+      "displayName": "SRA Accession Groups",
       "config": {
         "version": "1.1",
-        "source": "SELECT 'Country' AS place_kind, geo_loc_name_country_calc AS place, 'Instrument' AS method_kind, instrument AS method, `count` AS row_count, `percent` AS row_pct\nFROM sra_dashboard.gold.instrument_pct_of_country\nUNION ALL\nSELECT 'Country', geo_loc_name_country_calc, 'Assay Type', assay_type, `count`, `percent`\nFROM sra_dashboard.gold.assay_pct_of_country\nUNION ALL\nSELECT 'Center Name', center_name, 'Instrument', instrument, `count`, `percent`\nFROM sra_dashboard.gold.instrument_pct_of_center\nUNION ALL\nSELECT 'Center Name', center_name, 'Assay Type', assay_type, `count`, `percent`\nFROM sra_dashboard.gold.assay_pct_of_center\n",
+        "source": "SELECT\n  geo_loc_name_country_calc,\n  center_name,\n  assay_type,\n  instrument,\n  COUNT(*) AS row_count\nFROM sra_dashboard.default.silver\nGROUP BY 1, 2, 3, 4\n",
         "dimensions": [
           {
-            "expr": "place_kind"
+            "expr": "geo_loc_name_country_calc",
+            "comment": "Country calculated from NCBI geo_loc_name"
           },
           {
-            "name": "place",
-            "expr": "place",
-            "comment": "Country or sequencing center name, depending on the selected grouping"
+            "expr": "center_name",
+            "comment": "Sequencing center name"
           },
           {
-            "expr": "method_kind"
+            "expr": "assay_type",
+            "comment": "Assay type, e.g. AMPLICON or WGS"
           },
           {
-            "name": "method",
-            "expr": "method",
-            "comment": "Instrument or assay type, depending on the selected breakdown"
+            "expr": "instrument",
+            "comment": "Sequencing instrument model"
           }
         ],
         "measures": [
@@ -29,90 +29,7 @@
             "name": "total_count",
             "expr": "SUM(`row_count`)",
             "displayName": "Count",
-            "comment": "Precomputed accession count from the gold aggregate tables"
-          },
-          {
-            "name": "pct_of_place",
-            "expr": "SUM(`row_pct`)",
-            "displayName": "Percent",
-            "comment": "Precomputed percentage of accessions within each place, from the gold aggregate tables"
-          }
-        ]
-      }
-    },
-    {
-      "name": "23063319",
-      "displayName": "count_and_percent",
-      "queryLines": [
-        "SELECT\n",
-        "    CASE :place\n",
-        "        WHEN 'Center' THEN center_name\n",
-        "        WHEN 'Country' THEN geo_loc_name_country_calc\n",
-        "    END AS place,\n",
-        "    CASE :method\n",
-        "        WHEN 'Instrument' THEN instrument\n",
-        "        WHEN 'Assay' THEN assay_type\n",
-        "    END AS method,\n",
-        "    COUNT(*) AS `count`,\n",
-        "    -- Databricks SQL doesn't allow referencing a SELECT alias inside a window expression.\n",
-        "    -- Repeat the CASE expression in the window to avoid any lateral-alias resolution limits.\n",
-        "    100.0 * COUNT(*) / SUM(COUNT(*)) OVER (PARTITION BY CASE :place\n",
-        "        WHEN 'Center' THEN center_name\n",
-        "        WHEN 'Country' THEN geo_loc_name_country_calc\n",
-        "    END) AS percent\n",
-        "FROM sra_dashboard.default.silver\n",
-        "-- WHERE center_name IS NOT NULL\n",
-        "--   AND geo_loc_name_country_calc IS NOT NULL\n",
-        "GROUP BY place, method\n",
-        "--ORDER BY `count` DESC"
-      ],
-      "parameters": [
-        {
-          "displayName": "place",
-          "keyword": "place",
-          "dataType": "STRING",
-          "defaultSelection": {
-            "values": {
-              "dataType": "STRING",
-              "values": [
-                {
-                  "value": "Center"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "displayName": "method",
-          "keyword": "method",
-          "dataType": "STRING",
-          "defaultSelection": {
-            "values": {
-              "dataType": "STRING",
-              "values": [
-                {
-                  "value": "Instrument"
-                }
-              ]
-            }
-          }
-        }
-      ]
-    },
-    {
-      "name": "grouping_options",
-      "displayName": "Grouping Options",
-      "config": {
-        "version": "1.1",
-        "source": "SELECT 'Country' AS place, 'Instrument' AS method\nUNION ALL\nSELECT 'Center', 'Assay'\n",
-        "dimensions": [
-          {
-            "expr": "place",
-            "comment": "Place grouping option: Country or Center"
-          },
-          {
-            "expr": "method",
-            "comment": "Method breakdown option: Instrument or Assay"
+            "comment": "Accession count at the country/center x assay/instrument grain"
           }
         ]
       }
@@ -126,70 +43,21 @@
         {
           "widget": {
             "name": "place_group_selector",
-            "queries": [
-              {
-                "name": "dashboards/01f1f6188e201952a6a9c260d8f0a442/datasets/01f1fde30fe413188f4a8e299724f16e_place",
-                "query": {
-                  "datasetName": "grouping_options",
-                  "fields": [
-                    {
-                      "name": "place",
-                      "expression": "`place`"
-                    },
-                    {
-                      "name": "place_associativity",
-                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
-                    }
-                  ],
-                  "disaggregated": false
-                }
-              },
-              {
-                "name": "parameter_dashboards/01f1f6188e201952a6a9c260d8f0a442/datasets/01f1fde0d73514389cc21f6ef8f46cd8_place",
-                "query": {
-                  "datasetName": "23063319",
-                  "parameters": [
-                    {
-                      "name": "place",
-                      "keyword": "place"
-                    }
-                  ],
-                  "disaggregated": false
-                }
-              }
-            ],
             "spec": {
-              "version": 2,
               "disallowAll": true,
-              "selection": {
-                "defaultSelection": {
-                  "values": {
-                    "dataType": "STRING",
-                    "values": [
-                      {
-                        "value": "Country"
-                      }
-                    ]
-                  }
-                }
-              },
+              "version": 2,
               "frame": {
                 "showTitle": true,
                 "title": {
-                  "value": "Counts by",
-                  "fields": []
+                  "fields": [],
+                  "value": "Counts by"
                 }
               },
               "widgetType": "filter-single-select",
               "encodings": {
                 "fields": [
                   {
-                    "fieldName": "place",
-                    "queryName": "dashboards/01f1f6188e201952a6a9c260d8f0a442/datasets/01f1fde30fe413188f4a8e299724f16e_place"
-                  },
-                  {
-                    "parameterName": "place",
-                    "queryName": "parameter_dashboards/01f1f6188e201952a6a9c260d8f0a442/datasets/01f1fde0d73514389cc21f6ef8f46cd8_place"
+                    "variableName": "place"
                   }
                 ]
               }
@@ -205,70 +73,21 @@
         {
           "widget": {
             "name": "method_group_selector",
-            "queries": [
-              {
-                "name": "dashboards/01f1f6188e201952a6a9c260d8f0a442/datasets/01f1fde30fe413188f4a8e299724f16e_method",
-                "query": {
-                  "datasetName": "grouping_options",
-                  "fields": [
-                    {
-                      "name": "method",
-                      "expression": "`method`"
-                    },
-                    {
-                      "name": "method_associativity",
-                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
-                    }
-                  ],
-                  "disaggregated": false
-                }
-              },
-              {
-                "name": "parameter_dashboards/01f1f6188e201952a6a9c260d8f0a442/datasets/01f1fde0d73514389cc21f6ef8f46cd8_method",
-                "query": {
-                  "datasetName": "23063319",
-                  "parameters": [
-                    {
-                      "name": "method",
-                      "keyword": "method"
-                    }
-                  ],
-                  "disaggregated": false
-                }
-              }
-            ],
             "spec": {
-              "version": 2,
               "disallowAll": true,
-              "selection": {
-                "defaultSelection": {
-                  "values": {
-                    "dataType": "STRING",
-                    "values": [
-                      {
-                        "value": "Assay"
-                      }
-                    ]
-                  }
-                }
-              },
+              "version": 2,
               "frame": {
                 "showTitle": true,
                 "title": {
-                  "value": "Color by",
-                  "fields": []
+                  "fields": [],
+                  "value": "Color by"
                 }
               },
               "widgetType": "filter-single-select",
               "encodings": {
                 "fields": [
                   {
-                    "fieldName": "method",
-                    "queryName": "dashboards/01f1f6188e201952a6a9c260d8f0a442/datasets/01f1fde30fe413188f4a8e299724f16e_method"
-                  },
-                  {
-                    "parameterName": "method",
-                    "queryName": "parameter_dashboards/01f1f6188e201952a6a9c260d8f0a442/datasets/01f1fde0d73514389cc21f6ef8f46cd8_method"
+                    "variableName": "method"
                   }
                 ]
               }
@@ -288,22 +107,22 @@
               {
                 "name": "main_query",
                 "query": {
-                  "datasetName": "23063319",
+                  "datasetName": "sra_accession_groups",
                   "fields": [
                     {
-                      "name": "sum(count)",
-                      "expression": "SUM(`count`)"
+                      "name": "measure(total_count)",
+                      "expression": "MEASURE(`total_count`)"
                     },
                     {
-                      "name": "place",
-                      "expression": "`place`"
+                      "name": "$place",
+                      "variable": "place"
                     }
                   ],
                   "disaggregated": false,
                   "orders": [
                     {
                       "direction": "DESC",
-                      "expression": "SUM(`count`)"
+                      "expression": "MEASURE(`total_count`)"
                     }
                   ]
                 }
@@ -313,25 +132,22 @@
               "frame": {
                 "showTitle": true,
                 "title": {
-                  "value": "Count of Accessions by {{ filter:place_group_selector }}",
-                  "fields": []
+                  "fields": [],
+                  "value": "Count of Accessions by {{ filter:place_group_selector }}"
                 }
               },
               "version": 3,
               "widgetType": "bar",
               "encodings": {
                 "x": {
-                  "fieldName": "sum(count)",
-                  "axis": {
-                    "title": "Count"
-                  },
+                  "fieldName": "measure(total_count)",
                   "displayName": "Count",
                   "scale": {
                     "type": "quantitative"
                   }
                 },
                 "y": {
-                  "fieldName": "place",
+                  "fieldName": "$place",
                   "axis": {
                     "hideTitle": true
                   },
@@ -344,7 +160,7 @@
                     "sort": {
                       "by": "measure-reversed",
                       "measure": {
-                        "fieldName": "sum(count)"
+                        "fieldName": "measure(total_count)"
                       }
                     }
                   }
@@ -369,35 +185,31 @@
               {
                 "name": "main_query",
                 "query": {
-                  "datasetName": "23063319",
+                  "datasetName": "sra_accession_groups",
                   "fields": [
                     {
-                      "name": "method",
-                      "expression": "`method`"
+                      "name": "$method",
+                      "variable": "method"
                     },
                     {
-                      "name": "sum(count)",
-                      "expression": "SUM(`count`)"
+                      "name": "measure(total_count)",
+                      "expression": "MEASURE(`total_count`)"
                     },
                     {
-                      "name": "sum(percent)",
-                      "expression": "SUM(`percent`)"
-                    },
-                    {
-                      "name": "place",
-                      "expression": "`place`"
+                      "name": "$place",
+                      "variable": "place"
                     }
                   ],
                   "cubeGroupingSets": {
                     "sets": [
                       {
                         "fieldNames": [
-                          "method"
+                          "$method"
                         ]
                       },
                       {
                         "fieldNames": [
-                          "place"
+                          "$place"
                         ]
                       }
                     ]
@@ -406,7 +218,7 @@
                   "orders": [
                     {
                       "direction": "DESC",
-                      "expression": "SUM(`count`)"
+                      "expression": "MEASURE(`total_count`)"
                     }
                   ]
                 }
@@ -421,17 +233,23 @@
                 }
               },
               "version": 3,
+              "mark": {
+                "layout": "percent-stack"
+              },
               "widgetType": "bar",
               "encodings": {
                 "x": {
-                  "fieldName": "sum(percent)",
+                  "fieldName": "measure(total_count)",
+                  "axis": {
+                    "title": "Percent of place"
+                  },
                   "displayName": "Percent",
                   "scale": {
                     "type": "quantitative"
                   }
                 },
                 "y": {
-                  "fieldName": "place",
+                  "fieldName": "$place",
                   "axis": {
                     "hideTitle": true
                   },
@@ -444,40 +262,20 @@
                     "sort": {
                       "by": "measure-reversed",
                       "measure": {
-                        "fieldName": "sum(count)"
+                        "fieldName": "measure(total_count)"
                       }
                     }
                   }
                 },
                 "color": {
-                  "fieldName": "method",
-                  "legend": {
-                    "hideTitle": true
-                  },
-                  "displayName": "Type",
+                  "fieldName": "$method",
                   "scale": {
-                    "type": "categorical",
-                    "mappings": [
-                      {
-                        "value": "AMPLICON",
-                        "color": {
-                          "themeColorType": "visualizationColors",
-                          "position": 9
-                        }
-                      },
-                      {
-                        "value": "WGS",
-                        "color": {
-                          "themeColorType": "visualizationColors",
-                          "position": 8
-                        }
-                      }
-                    ]
+                    "type": "categorical"
                   }
                 },
                 "extra": [
                   {
-                    "fieldName": "sum(count)",
+                    "fieldName": "measure(total_count)",
                     "displayName": "Count"
                   }
                 ]
@@ -501,8 +299,72 @@
   ],
   "uiSettings": {
     "theme": {
-      "widgetHeaderAlignment": "ALIGNMENT_UNSPECIFIED"
+      "canvasBackgroundColor": {
+        "light": "#FAFAFB",
+        "dark": "#1F272D"
+      },
+      "widgetBackgroundColor": {
+        "light": "#FFFFFF",
+        "dark": "#11171C"
+      },
+      "fontColor": {
+        "light": "#11171C",
+        "dark": "#E8ECF0"
+      },
+      "selectionColor": {
+        "light": "#2272B4",
+        "dark": "#8ACAFF"
+      },
+      "widgetHeaderAlignment": "LEFT",
+      "visualizationColorMappings": [
+        {
+          "value": "Illumina MiSeq",
+          "color": "#526BB9"
+        },
+        {
+          "value": "Illumina NovaSeq 6000",
+          "color": "#C163B7"
+        },
+        {
+          "value": "WGS",
+          "color": "#E0A52C"
+        },
+        {
+          "value": "AMPLICON",
+          "color": "#748BA1"
+        }
+      ]
     },
     "applyModeEnabled": false
-  }
+  },
+  "variables": [
+    {
+      "name": "place",
+      "displayName": "place",
+      "field": {
+        "options": [
+          {
+            "expression": "`sra_accession_groups`.`geo_loc_name_country_calc`"
+          },
+          {
+            "expression": "`sra_accession_groups`.`center_name`"
+          }
+        ]
+      }
+    },
+    {
+      "name": "method",
+      "displayName": "method",
+      "field": {
+        "options": [
+          {
+            "expression": "`sra_accession_groups`.`assay_type`"
+          },
+          {
+            "expression": "`sra_accession_groups`.`instrument`"
+          }
+        ]
+      }
+    }
+  ]
 }
