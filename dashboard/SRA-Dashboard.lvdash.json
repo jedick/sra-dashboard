@@ -2,10 +2,10 @@
   "datasets": [
     {
       "name": "sra_accession_groups",
-      "displayName": "SRA Accession Groups",
+      "displayName": "SRA Accessions",
       "config": {
         "version": "1.1",
-        "source": "SELECT * FROM sra_dashboard.gold.accession_groups",
+        "source": "-- Repeat each row once per \"Count of\" option so the selector can be an ordinary field filter.\n-- Always filter to ONE measure_name, or COUNT(1) is tripled.\n-- (The view already repeats accessions across date ranges, so filter to ONE date_range too.)\nSELECT * FROM sra_dashboard.gold.accessions_by_date_range\nCROSS JOIN (VALUES ('Accessions'), ('Biosamples'), ('Bioprojects')) AS m(measure_name)",
         "dimensions": [
           {
             "expr": "geo_loc_name_country_calc",
@@ -35,49 +35,44 @@
               "type": "date",
               "dateFormat": "year_month_day"
             }
+          },
+          {
+            "name": "measure_name",
+            "expr": "measure_name"
           }
         ],
         "measures": [
           {
             "name": "accessions",
-            "expr": "SUM(accessions)",
+            "expr": "COUNT(1)",
             "displayName": "Accessions"
           },
           {
             "name": "biosamples",
-            "expr": "hll_sketch_estimate(hll_union_agg(biosample_sketch))",
-            "comment": "This was SUM(biosamples) - but distinct counts can't be summed, so use an HLL sketch estimate",
+            "expr": "COUNT(DISTINCT biosample)",
             "displayName": "Biosamples"
           },
           {
             "name": "bioprojects",
-            "expr": "hll_sketch_estimate(hll_union_agg(bioproject_sketch))",
-            "comment": "This was SUM(bioprojects) - but distinct counts can't be summed, so use an HLL sketch estimate",
+            "expr": "COUNT(DISTINCT bioproject)",
             "displayName": "Bioprojects"
+          },
+          {
+            "name": "selected_count",
+            "expr": "-- Drives the count chart and the sort order of the percentage chart (which plots accessions).\n-- A dashboard variable used for this sort raised METRIC_VIEW_MISSING_MEASURE_FUNCTION.\nCASE\n    WHEN MAX(measure_name) = 'Accessions' THEN COUNT(1)\n    -- Distinct IDs: the inner CASE picks the column that matches the selection\n    ELSE COUNT(DISTINCT CASE measure_name\n        WHEN 'Biosamples' THEN biosample\n        WHEN 'Bioprojects' THEN bioproject\n    END)\nEND",
+            "comment": "Exact count for whichever measure_name the \"Count of\" selector has chosen.\n",
+            "displayName": "Selected Count"
           }
         ]
       }
     },
     {
-      "name": "568b9ad3",
-      "displayName": "gold_counts",
-      "config": {
-        "version": "1.1",
-        "source": "sra_dashboard.default.gold_counts",
-        "dimensions": [
-          {
-            "expr": "source.*"
-          }
-        ],
-        "measures": [
-          {
-            "name": "count",
-            "expr": "COUNT(*)",
-            "comment": "Represents the total number of rows in the dataset. Use this measure to count all",
-            "displayName": "Count"
-          }
-        ]
-      }
+      "name": "4711cfdc",
+      "displayName": "snapshot",
+      "queryLines": [
+        "SELECT DISTINCT snapshot_date\n",
+        "FROM sra_dashboard.gold.date_ranges"
+      ]
     }
   ],
   "pages": [
@@ -87,14 +82,14 @@
       "layout": [
         {
           "widget": {
-            "name": "place_group_selector",
+            "name": "location_group_selector",
             "spec": {
               "disallowAll": true,
               "version": 2,
               "frame": {
                 "showTitle": true,
                 "title": {
-                  "value": "Counts by",
+                  "value": "Group by",
                   "fields": []
                 }
               },
@@ -102,14 +97,14 @@
               "encodings": {
                 "fields": [
                   {
-                    "variableName": "place"
+                    "variableName": "location"
                   }
                 ]
               }
             }
           },
           "position": {
-            "x": 0,
+            "x": 3,
             "y": 1,
             "width": 3,
             "height": 1
@@ -139,7 +134,7 @@
             }
           },
           "position": {
-            "x": 3,
+            "x": 6,
             "y": 1,
             "width": 3,
             "height": 1
@@ -155,21 +150,19 @@
                   "datasetName": "sra_accession_groups",
                   "fields": [
                     {
-                      "name": "measure(accessions)",
-                      "expression": "MEASURE(`accessions`)"
+                      "name": "measure(selected_count)",
+                      "expression": "MEASURE(`selected_count`)"
                     },
                     {
-                      "name": "$place",
-                      "variable": "place"
+                      "name": "$location",
+                      "variable": "location"
+                    },
+                    {
+                      "name": "ref1",
+                      "expression": "MEASURE(`selected_count`)"
                     }
                   ],
-                  "disaggregated": false,
-                  "orders": [
-                    {
-                      "direction": "DESC",
-                      "expression": "MEASURE(`accessions`)"
-                    }
-                  ]
+                  "disaggregated": false
                 }
               }
             ],
@@ -177,7 +170,7 @@
               "frame": {
                 "showTitle": true,
                 "title": {
-                  "value": "Count of Accessions by {{ filter:place_group_selector }}",
+                  "value": "Count of {{ filter:measure_selector }}  by {{ filter:location_group_selector }}",
                   "fields": []
                 }
               },
@@ -185,29 +178,37 @@
               "widgetType": "bar",
               "encodings": {
                 "x": {
-                  "fieldName": "measure(accessions)",
+                  "fieldName": "measure(selected_count)",
                   "displayName": "Count",
                   "scale": {
                     "type": "quantitative"
                   }
                 },
                 "y": {
-                  "fieldName": "$place",
+                  "fieldName": "$location",
                   "axis": {
                     "hideTitle": true
                   },
                   "scale": {
-                    "categorySize": {
-                      "number": 20,
-                      "type": "number-of-categories"
-                    },
                     "type": "categorical",
+                    "categorySize": {
+                      "type": "number-of-categories",
+                      "number": 20
+                    },
                     "sort": {
-                      "by": "measure-reversed",
-                      "measure": {
-                        "fieldName": "measure(accessions)"
-                      }
+                      "by": "x-reversed"
                     }
+                  }
+                },
+                "tooltip": {
+                  "content": {
+                    "value": "Count: **{{ field:ref1 }}**",
+                    "fields": [
+                      {
+                        "fieldName": "ref1",
+                        "queryName": "main_query"
+                      }
+                    ]
                   }
                 }
               },
@@ -241,8 +242,12 @@
                       "expression": "MEASURE(`accessions`)"
                     },
                     {
-                      "name": "$place",
-                      "variable": "place"
+                      "name": "$location",
+                      "variable": "location"
+                    },
+                    {
+                      "name": "measure(selected_count)",
+                      "expression": "MEASURE(`selected_count`)"
                     }
                   ],
                   "cubeGroupingSets": {
@@ -254,7 +259,7 @@
                       },
                       {
                         "fieldNames": [
-                          "$place"
+                          "$location"
                         ]
                       }
                     ]
@@ -263,7 +268,7 @@
                   "orders": [
                     {
                       "direction": "DESC",
-                      "expression": "MEASURE(`accessions`)"
+                      "expression": "MEASURE(`selected_count`)"
                     }
                   ]
                 }
@@ -273,7 +278,7 @@
               "frame": {
                 "showTitle": true,
                 "title": {
-                  "value": "Percentage of Accessions by {{ filter:method_group_selector }}",
+                  "value": "Percent of Accessions by {{ filter:method_group_selector }}",
                   "fields": []
                 }
               },
@@ -294,20 +299,20 @@
                   }
                 },
                 "y": {
-                  "fieldName": "$place",
+                  "fieldName": "$location",
                   "axis": {
                     "hideTitle": true
                   },
                   "scale": {
-                    "categorySize": {
-                      "number": 20,
-                      "type": "number-of-categories"
-                    },
                     "type": "categorical",
+                    "categorySize": {
+                      "type": "number-of-categories",
+                      "number": 20
+                    },
                     "sort": {
                       "by": "measure-reversed",
                       "measure": {
-                        "fieldName": "measure(accessions)"
+                        "fieldName": "measure(selected_count)"
                       }
                     }
                   }
@@ -317,13 +322,7 @@
                   "scale": {
                     "type": "categorical"
                   }
-                },
-                "extra": [
-                  {
-                    "fieldName": "measure(accessions)",
-                    "displayName": "Count"
-                  }
-                ]
+                }
               },
               "data": {
                 "queryName": "main_query"
@@ -344,7 +343,7 @@
               {
                 "name": "main_query",
                 "query": {
-                  "datasetName": "sra_accession_groups",
+                  "datasetName": "4711cfdc",
                   "fields": [
                     {
                       "name": "daily(snapshot_date)",
@@ -387,8 +386,8 @@
             }
           },
           "position": {
-            "x": 6,
-            "y": 0,
+            "x": 8,
+            "y": 10,
             "width": 3,
             "height": 1
           }
@@ -463,23 +462,6 @@
                   ],
                   "disaggregated": false
                 }
-              },
-              {
-                "name": "dashboards/01f1fdf822f5188faaddedbfc8e1cbfa/datasets/01f1ff35ddc7103e952e219ecc4f04a3_date_range",
-                "query": {
-                  "datasetName": "568b9ad3",
-                  "fields": [
-                    {
-                      "name": "date_range",
-                      "expression": "`date_range`"
-                    },
-                    {
-                      "name": "date_range_associativity",
-                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
-                    }
-                  ],
-                  "disaggregated": false
-                }
               }
             ],
             "spec": {
@@ -513,10 +495,6 @@
                   {
                     "fieldName": "date_range",
                     "queryName": "dashboards/01f1fdf822f5188faaddedbfc8e1cbfa/datasets/01f1fdf9d331188aabef38b18d37d2c2_date_range"
-                  },
-                  {
-                    "fieldName": "date_range",
-                    "queryName": "dashboards/01f1fdf822f5188faaddedbfc8e1cbfa/datasets/01f1ff35ddc7103e952e219ecc4f04a3_date_range"
                   }
                 ]
               }
@@ -524,7 +502,7 @@
           },
           "position": {
             "x": 6,
-            "y": 1,
+            "y": 0,
             "width": 3,
             "height": 1
           }
@@ -556,7 +534,7 @@
                   "fields": []
                 },
                 "description": {
-                  "value": "Biosamples\\*",
+                  "value": "Biosamples",
                   "fields": []
                 }
               },
@@ -606,7 +584,7 @@
                   "fields": []
                 },
                 "description": {
-                  "value": "Bioprojects\\*",
+                  "value": "Bioprojects",
                   "fields": []
                 }
               },
@@ -631,57 +609,6 @@
         },
         {
           "widget": {
-            "name": "0a41a66e",
-            "queries": [
-              {
-                "name": "text_q_dashboards/01f1fdf822f5188faaddedbfc8e1cbfa/datasets/01f1ff35ddc7103e952e219ecc4f04a3",
-                "query": {
-                  "datasetName": "568b9ad3",
-                  "fields": [
-                    {
-                      "name": "ref1",
-                      "expression": "SUM(`biosamples`)"
-                    },
-                    {
-                      "name": "ref2",
-                      "expression": "SUM(`bioprojects`)"
-                    }
-                  ],
-                  "disaggregated": false
-                }
-              }
-            ],
-            "spec": {
-              "widgetType": "text",
-              "version": 1,
-              "encodings": {
-                "text": {
-                  "lines": [
-                    "(\\*) Estimated using the [HLL algorithm](https://en.wikipedia.org/wiki/HyperLogLog). Exact totals across all groups for the selected date range ({{ filter:date-range }}): {{ field:ref1 }} biosamples, {{ field:ref2 }} bioprojects."
-                  ],
-                  "fields": [
-                    {
-                      "queryName": "text_q_dashboards/01f1fdf822f5188faaddedbfc8e1cbfa/datasets/01f1ff35ddc7103e952e219ecc4f04a3",
-                      "fieldName": "ref1"
-                    },
-                    {
-                      "queryName": "text_q_dashboards/01f1fdf822f5188faaddedbfc8e1cbfa/datasets/01f1ff35ddc7103e952e219ecc4f04a3",
-                      "fieldName": "ref2"
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "position": {
-            "x": 8,
-            "y": 10,
-            "width": 3,
-            "height": 3
-          }
-        },
-        {
-          "widget": {
             "name": "c2bde9df",
             "spec": {
               "widgetType": "text",
@@ -690,12 +617,10 @@
                 "text": {
                   "lines": [
                     "Examples:\n",
-                    "<br>\n",
-                    "1 - China and the UK have similair numbers of accessions and biosamples, but what about bioprojects? Individually click on the bars for China and the UK in the left chart and watch Biosamples (\\*) at the top of the page.\n",
-                    "<br>\n",
-                    "2 - What center is specialized in amplicon sequencing? Change Count by to \"Center\" and multi-select (Ctrl-click or Shift-click) the bars for NCBI, Wellcome Sanger, and JGI in the left chart.\n",
-                    "<br>\n",
-                    "3 - How has Beijing Genomics Institute shifted its instrument usage recently? Change Count by to \"Center\", Color by to \"Instrument\", scroll down the left chart to select BGI, and adjust Date range (All time vs Last month)."
+                    "\n",
+                    "1. China and the UK have similar numbers of accessions and biosamples, but what about bioprojects? Individually click on the bars for China and the UK in the left chart and watch the Bioprojects counter at the top of the page. Alternatively, change **Count of** to Bioprojects and look at the ordering in the left chart.\n",
+                    "2. What center is specialized in amplicon sequencing? Change **Group by** to Center and multi-select (Ctrl-click or Shift-click) the bars for NCBI, Wellcome Sanger, and JGI in the left chart.\n",
+                    "3. How has Beijing Genomics Institute shifted its instrument usage recently? Change **Group by** to Center, **Color by** to Instrument, scroll down the left chart to select BGI, and adjust **Date range** (All time vs Last month). Hover over the bars in the right plot to see the instrument names and accession counts."
                   ],
                   "fields": []
                 }
@@ -706,7 +631,107 @@
             "x": 0,
             "y": 10,
             "width": 8,
-            "height": 3
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "measure_selector",
+            "queries": [
+              {
+                "name": "dashboards/01f1fdf822f5188faaddedbfc8e1cbfa/datasets/01f1fdf9d331188aabef38b18d37d2c2_measure_name",
+                "query": {
+                  "datasetName": "sra_accession_groups",
+                  "fields": [
+                    {
+                      "name": "measure_name",
+                      "expression": "`measure_name`"
+                    },
+                    {
+                      "name": "measure_name_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    },
+                    {
+                      "name": "count(measure_name)",
+                      "expression": "COUNT(`measure_name`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "disallowAll": true,
+              "selection": {
+                "defaultSelection": {
+                  "values": {
+                    "dataType": "STRING",
+                    "values": [
+                      {
+                        "value": "Accessions"
+                      }
+                    ]
+                  }
+                }
+              },
+              "scale": {
+                "type": "categorical",
+                "sort": {
+                  "by": "measure-reversed",
+                  "measure": {
+                    "fieldName": "count(measure_name)",
+                    "queryName": "dashboards/01f1fdf822f5188faaddedbfc8e1cbfa/datasets/01f1fdf9d331188aabef38b18d37d2c2_measure_name"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "showDescription": false,
+                "title": {
+                  "value": "Count of",
+                  "fields": []
+                }
+              },
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "measure_name",
+                    "queryName": "dashboards/01f1fdf822f5188faaddedbfc8e1cbfa/datasets/01f1fdf9d331188aabef38b18d37d2c2_measure_name"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 3,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "c641f78a",
+            "spec": {
+              "widgetType": "text",
+              "version": 1,
+              "encodings": {
+                "text": {
+                  "lines": [
+                    "<span style=\"text-align:left;display:block\">Note: The percent plot only shows accessions because biosamples and bioprojects may use more than one instrument or assay.</span>"
+                  ],
+                  "fields": []
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 11,
+            "width": 3,
+            "height": 2
           }
         }
       ],
@@ -756,20 +781,6 @@
   },
   "variables": [
     {
-      "name": "place",
-      "displayName": "place",
-      "field": {
-        "options": [
-          {
-            "expression": "`sra_accession_groups`.`geo_loc_name_country_calc`"
-          },
-          {
-            "expression": "`sra_accession_groups`.`center_name`"
-          }
-        ]
-      }
-    },
-    {
       "name": "method",
       "displayName": "method",
       "field": {
@@ -779,6 +790,20 @@
           },
           {
             "expression": "`sra_accession_groups`.`instrument`"
+          }
+        ]
+      }
+    },
+    {
+      "name": "location",
+      "displayName": "location",
+      "field": {
+        "options": [
+          {
+            "expression": "`sra_accession_groups`.`geo_loc_name_country_calc`"
+          },
+          {
+            "expression": "`sra_accession_groups`.`center_name`"
           }
         ]
       }

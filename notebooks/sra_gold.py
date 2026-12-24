@@ -40,6 +40,10 @@
 
 # COMMAND ----------
 
+
+
+# COMMAND ----------
+
 # MAGIC %md
 # MAGIC ## Count values by date ranges
 # MAGIC
@@ -49,7 +53,7 @@
 
 # MAGIC %sql
 # MAGIC
-# MAGIC CREATE OR REPLACE MATERIALIZED VIEW gold.counts
+# MAGIC CREATE OR REPLACE VIEW gold.counts
 # MAGIC AS
 # MAGIC SELECT
 # MAGIC     r.sort_order,
@@ -81,7 +85,7 @@
 
 # MAGIC %sql
 # MAGIC
-# MAGIC CREATE OR REPLACE MATERIALIZED VIEW gold.accession_groups
+# MAGIC CREATE OR REPLACE VIEW gold.accession_groups
 # MAGIC AS
 # MAGIC SELECT
 # MAGIC     r.sort_order,
@@ -103,3 +107,29 @@
 # MAGIC     ON r.start_after IS NULL
 # MAGIC     OR CAST(s.releasedate AS DATE) > r.start_after
 # MAGIC GROUP BY ALL;
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ## Assign accessions to date ranges
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC
+# MAGIC CREATE OR REPLACE VIEW sra_dashboard.gold.accessions_by_date_range
+# MAGIC AS
+# MAGIC -- One row per accession per date range that contains it: filter to ONE date_range when counting
+# MAGIC SELECT
+# MAGIC     r.date_range,
+# MAGIC     r.snapshot_date,
+# MAGIC     s.geo_loc_name_country_calc,
+# MAGIC     s.center_name,
+# MAGIC     s.assay_type,
+# MAGIC     s.instrument,
+# MAGIC     s.biosample,
+# MAGIC     s.bioproject
+# MAGIC FROM sra_dashboard.default.silver AS s
+# MAGIC JOIN sra_dashboard.gold.date_ranges AS r
+# MAGIC     ON r.start_after IS NULL
+# MAGIC     OR CAST(s.releasedate AS DATE) > r.start_after;
