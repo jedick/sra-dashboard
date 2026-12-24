@@ -94,3 +94,4 @@ The detailed instructions below are for a dashboard viewer at https://example.or
 [Dashboard embedding for external users | Databricks](https://docs.databricks.com/aws/en/dashboards/share/embedding/external-embed) - More complex setup, no Databricks login required
 <br>
 [Local metric views | Databricks](https://docs.databricks.com/aws/en/dashboards/manage/data-modeling/local-metric-views) - Data sources with flexible grouping and filtering, useful for dashboards
+[HyperLogLog algorithm | Databricks](https://docs.databricks.com/aws/en/sql/language-manual/functions/hll_union_agg) - Uses the HyperLogLog algorithm to estimate number of distinct elements across multiple groups
