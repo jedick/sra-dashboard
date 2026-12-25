@@ -1,22 +1,95 @@
 # Databricks notebook source
+# /// script
+# [tool.databricks.environment]
+# environment_version = "6"
+# ///
 # MAGIC %md
-# MAGIC ### Ingest data to bronze table
+# MAGIC ### Test S3 access and explore data
 
 # COMMAND ----------
 
-# DBTITLE 1,Cell 2
-# MAGIC %sql   
-# MAGIC CREATE TABLE IF NOT EXISTS sra_dashboard.default.bronze
-# MAGIC COMMENT 'Bronze table for SRA metadata' AS
-# MAGIC SELECT *
-# MAGIC FROM read_files(
-# MAGIC     '/Volumes/sra_dashboard/default/sra_metadata/',
-# MAGIC     format => 'parquet',
-# MAGIC     -- This drops the _rescued_data column so that Photon can accelerate the scan
-# MAGIC     -- Tasks total time: 11.78 m (was 19.41 s)
-# MAGIC     -- Tasks time in Photon: 98 % (was 48 %)
-# MAGIC     schemaEvolutionMode => 'none'
-# MAGIC );
+# MAGIC %skip
+# MAGIC
+# MAGIC # Test S3 access with dbutils.fs
+# MAGIC
+# MAGIC SOURCE = "s3://sra-pub-metadata-us-east-1/sra/metadata/"
+# MAGIC
+# MAGIC files = dbutils.fs.ls(SOURCE)
+# MAGIC print(len(files), "files,", sum(f.size for f in files) / 1e9, "GB")
+# MAGIC
+# MAGIC # Listing can succeed when reading fails, so read some rows too
+# MAGIC spark.read.parquet(SOURCE).select("acc", "organism").limit(5).show()
+
+# COMMAND ----------
+
+# MAGIC %skip
+# MAGIC
+# MAGIC # Show the schema inferred from the Parquet files
+# MAGIC
+# MAGIC # Read the Parquet file into a DataFrame
+# MAGIC df = spark.read.parquet(SOURCE)
+# MAGIC
+# MAGIC # Print the schema
+# MAGIC df.printSchema()
+
+# COMMAND ----------
+
+# MAGIC %skip
+# MAGIC
+# MAGIC # Show the first few rows
+# MAGIC df.show()
+
+# COMMAND ----------
+
+# MAGIC %skip
+# MAGIC
+# MAGIC # # Show the most frequent countries
+# MAGIC # df.groupBy("geo_loc_name_country_calc").count().orderBy("count", ascending=False).show(10)
+# MAGIC # # Show the most frequent platforms
+# MAGIC # df.groupBy("platform").count().orderBy("count", ascending=False).show(10)
+# MAGIC # Show the most frequent centers
+# MAGIC df.groupBy("center_name").count().orderBy("count", ascending=False).show(100, truncate=False)
+# MAGIC # # Show the most frequent instruments
+# MAGIC # df.groupBy("instrument").count().orderBy("count", ascending=False).show(10)
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ### Ingest SRA metadata from S3 to the bronze table
+
+# COMMAND ----------
+
+import os
+from pyspark.sql import functions as F
+
+SOURCE = "s3://sra-pub-metadata-us-east-1/sra/metadata/"
+SCHEMA = "workspace.sra_dashboard"
+TABLE = f"{SCHEMA}.bronze"
+
+spark.sql(f"CREATE SCHEMA IF NOT EXISTS {SCHEMA}")
+
+# COMMAND ----------
+
+# spark.read adds _rescued_data only if the rescuedDataColumn option is set, so we don't set it
+df = spark.read.parquet(SOURCE)
+assert "_rescued_data" not in df.columns
+# Include a _source_file column to infer the snapshot date
+df = df.withColumn("_source_file", F.col("_metadata.file_path"))
+
+# COMMAND ----------
+
+# Rebuild only when S3 has file names that bronze has not seen
+available = {f.name for f in dbutils.fs.ls(SOURCE)}
+loaded = set()
+if spark.catalog.tableExists(TABLE):
+    rows = spark.table(TABLE).select("_source_file").distinct().collect()
+    loaded = {os.path.basename(r._source_file) for r in rows}
+
+if available - loaded:
+    df.write.mode("overwrite").option("overwriteSchema", True).saveAsTable(TABLE)
+    spark.sql(f"COMMENT ON TABLE {TABLE} IS 'Bronze table for SRA metadata'")
+else:
+    print("No new snapshot")
 
 # COMMAND ----------
 
@@ -26,6 +99,6 @@
 # COMMAND ----------
 
 # MAGIC %sql
-# MAGIC SELECT organism, count(*) AS runs, count(DISTINCT acc) AS distinct_acc
-# MAGIC FROM sra_dashboard.default.bronze
-# MAGIC GROUP BY organism ORDER BY runs DESC;
+# MAGIC SELECT _source_file, count(*) AS runs, count(DISTINCT acc) AS distinct_acc
+# MAGIC FROM workspace.sra_dashboard.bronze
+# MAGIC GROUP BY _source_file ORDER BY _source_file;

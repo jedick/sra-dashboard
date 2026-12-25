@@ -1,42 +1,35 @@
 # SRA Dashboard
 
-Visualize number of accessions in the NCBI [Sequence Read Archive](https://trace.ncbi.nlm.nih.gov/sra/)
-grouped by country or center name and broken down by assay type and instrument.
+An interactive dashboard for NCBI [Sequence Read Archive](https://trace.ncbi.nlm.nih.gov/sra/) metadata.
+It visualizes the number of accessions, biosamples, and bioprojects grouped by country or sequencing center and split by assay type or instrument.
+You can filter results to the last day, week, month, year or all time and select one or more groups for focused counts.
+[Click here](https://chnosz.net/sra-dashboard/) or on the image below to go to the live dashboard.
 
-This repo provides data scripts, analysis notebooks, and dashboard code ready to load into Databricks.
+<a href="https://chnosz.net/sra-dashboard/"><img src="https://chnosz.net/sra-dashboard/screenshot_01.png" alt="SRA Dashboard screenshot" width="90%"></a>
+
+This repo provides data processing notebooks and dashboard code ready to load into Databricks.
 The code was developed using [Databricks Free Edition](https://www.databricks.com/learn/free-edition).
 
 ## Setup 
-
-### Data
-
-- Download SRA metadata snapshot (Parquet files) to your local machine using `scripts/download_from_S3.py`
-- Create a catalog (`sra_dashboard`) on Databricks
-- Create a volume (`sra_metadata`) in the default schema of the `sra_dashboard` catalog
-- Upload the Parquet files to the `sra_metadata` volume
 
 ### Workspace
 
 - Create a workspace (`SRA Dashboard`) on Databricks
 - Upload all files in `notebooks` to the workspace
+- Run the notebooks in this order: bronze, silver, gold
+- No separate data download step is needed; the bronze notebook ingests the SRA metadata directly from S3
 
-### Analysis
+### Dashboard
 
-All analysis takes place on Databricks.
-
-- Run `sra_explore.py` to show the schema and first few rows of the Parquet files
-- Run `sra_bronze.py` to ingests the Parquet files and create the bronze table
-
-### Visualization
-
-- Create a new dashboard on Databricks using `dashboard/SRA-Dashboard.lvdash.json`
+- Import `dashboard/SRA Dashboard.lvdash.json` as a new dashboard on Databricks
+- In the Dashboard UI, update field names that are not exported in the `lvdash.json` file: Country, Center, Assay, Instrument
 
 ## Embed on external website
 
 There are three steps to view the dashboard on an external website without logging in to Databricks.
-First, configure Databricks to allow external embedding: create a service principal, share the dashboard with it, and set the embedding policy.
-Second, create an AWS Lambda function that generates access tokens for the dashboard. 
-Third, upload to the web server an HTML page that requests a token from the function and displays the dashboard with the Databricks embedding library.
+First, configure Databricks to allow external embedding;
+second, create an AWS Lambda function that generates access tokens;
+third, create a web page that displays the dashboard with the Databricks embedding library.
 
 The detailed instructions below are for a dashboard viewer at https://example.org/sra-dashboard; replace this with your own domain.
 
@@ -92,6 +85,3 @@ The detailed instructions below are for a dashboard viewer at https://example.or
 [Basic dashboard embedding | Databricks](https://docs.databricks.com/aws/en/dashboards/share/embedding/basic) - Easy deployment, but requires Databricks login
 <br>
 [Dashboard embedding for external users | Databricks](https://docs.databricks.com/aws/en/dashboards/share/embedding/external-embed) - More complex setup, no Databricks login required
-<br>
-[Local metric views | Databricks](https://docs.databricks.com/aws/en/dashboards/manage/data-modeling/local-metric-views) - Data sources with flexible grouping and filtering, useful for dashboards
-[HyperLogLog algorithm | Databricks](https://docs.databricks.com/aws/en/sql/language-manual/functions/hll_union_agg) - Uses the HyperLogLog algorithm to estimate number of distinct elements across multiple groups

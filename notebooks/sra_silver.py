@@ -4,12 +4,12 @@
 # For center_name, subdivide infrequent values into "Other University", "Other Institute", and "Other (Misc)".
 # For each of these columns, keep the 50 most-frequent values (including NULLs) as-is.
 # NULLs are counted like any other value and left in the result if they are among the 50 most-frequent values.
-# Start with the bronze table (sra_dashboard.default.bronze) and save the result to sra_dashboard.default.silver.
+# Start with the bronze table (workspace.sra_dashboard.bronze) and save the result to workspace.sra_dashboard.silver.
 
 from pyspark.sql import functions as F
 
-BRONZE_TABLE = "sra_dashboard.default.bronze"
-SILVER_TABLE = "sra_dashboard.default.silver"
+BRONZE_TABLE = "workspace.sra_dashboard.bronze"
+SILVER_TABLE = "workspace.sra_dashboard.silver"
 COLUMNS_TO_GROUP = [
     "center_name",
     "geo_loc_name_country_calc",

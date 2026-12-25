@@ -5,7 +5,7 @@
       "displayName": "SRA Accessions",
       "config": {
         "version": "1.1",
-        "source": "-- Repeat each row once per \"Count of\" option so the selector can be an ordinary field filter.\n-- Always filter to ONE measure_name, or COUNT(1) is tripled.\n-- (The view already repeats accessions across date ranges, so filter to ONE date_range too.)\nSELECT * FROM sra_dashboard.gold.accessions_by_date_range\nCROSS JOIN (VALUES ('Accessions'), ('Biosamples'), ('Bioprojects')) AS m(measure_name)",
+        "source": "-- Repeat each row once per \"Count of\" option so the selector can be an ordinary field filter.\n-- Always filter to ONE measure_name, or COUNT(1) is tripled.\n-- (The view already repeats accessions across date ranges, so filter to ONE date_range too.)\nSELECT * FROM workspace.sra_dashboard.accessions_by_date_range\nCROSS JOIN (VALUES ('Accessions'), ('Biosamples'), ('Bioprojects')) AS m(measure_name)",
         "dimensions": [
           {
             "expr": "geo_loc_name_country_calc",
@@ -71,7 +71,7 @@
       "displayName": "snapshot",
       "queryLines": [
         "SELECT DISTINCT snapshot_date\n",
-        "FROM sra_dashboard.gold.date_ranges"
+        "FROM workspace.sra_dashboard.date_ranges"
       ]
     }
   ],
@@ -467,7 +467,17 @@
             "spec": {
               "version": 2,
               "scale": {
-                "type": "categorical"
+                "type": "categorical",
+                "sort": {
+                  "by": "custom-order",
+                  "orderedValues": [
+                    "All time",
+                    "Last day",
+                    "Last week",
+                    "Last month",
+                    "Last year"
+                  ]
+                }
               },
               "disallowAll": true,
               "selection": {
@@ -618,9 +628,9 @@
                   "lines": [
                     "Examples:\n",
                     "\n",
-                    "1. China and the UK have similar numbers of accessions and biosamples, but what about bioprojects? Individually click on the bars for China and the UK in the left chart and watch the Bioprojects counter at the top of the page. Alternatively, change **Count of** to Bioprojects and look at the ordering in the left chart.\n",
-                    "2. What center is specialized in amplicon sequencing? Change **Group by** to Center and multi-select (Ctrl-click or Shift-click) the bars for NCBI, Wellcome Sanger, and JGI in the left chart.\n",
-                    "3. How has Beijing Genomics Institute shifted its instrument usage recently? Change **Group by** to Center, **Color by** to Instrument, scroll down the left chart to select BGI, and adjust **Date range** (All time vs Last month). Hover over the bars in the right plot to see the instrument names and accession counts."
+                    "1. China and the UK have similar numbers of accessions and biosamples, but what about bioprojects? Individually click on the bars for China and the UK in the Count chart and watch the Bioprojects counter at the top of the page. Alternatively, change **Count of** to Bioprojects and look at the ordering in the Count chart.\n",
+                    "2. What center specializes in amplicon sequencing? Change **Group by** to Center, multi-select (Ctrl-click or Shift-click) the bars for NCBI, Wellcome Sanger, and JGI in the Count chart, and find the assays in the Percent chart.\n",
+                    "3. How has Beijing Genomics Institute shifted its instrument usage? Change **Group by** to Center, **Color by** to Instrument, and scroll down the Count chart to select BGI. Adjust **Date range** (All time or Last month) and hover over the bars in the Percent plot to see the instrument names and accession counts."
                   ],
                   "fields": []
                 }
@@ -709,29 +719,6 @@
             "y": 1,
             "width": 3,
             "height": 1
-          }
-        },
-        {
-          "widget": {
-            "name": "c641f78a",
-            "spec": {
-              "widgetType": "text",
-              "version": 1,
-              "encodings": {
-                "text": {
-                  "lines": [
-                    "<span style=\"text-align:left;display:block\">Note: The percent plot only shows accessions because biosamples and bioprojects may use more than one instrument or assay.</span>"
-                  ],
-                  "fields": []
-                }
-              }
-            }
-          },
-          "position": {
-            "x": 8,
-            "y": 11,
-            "width": 3,
-            "height": 2
           }
         }
       ],

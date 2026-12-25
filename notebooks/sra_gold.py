@@ -1,15 +1,18 @@
 # Databricks notebook source
+# /// script
+# [tool.databricks.environment]
+# environment_version = "6"
+# ///
 # MAGIC %md
-# MAGIC ## Setup gold schema
+# MAGIC ## Setup catalog and schema
 
 # COMMAND ----------
 
 # MAGIC %sql
 # MAGIC
-# MAGIC USE CATALOG sra_dashboard;
-# MAGIC CREATE SCHEMA IF NOT EXISTS gold COMMENT 'aggregates for dashboards';
-# MAGIC -- We use different schemas (bronze, silver, gold); let's be explicit about them in each query
-# MAGIC --USE SCHEMA gold;
+# MAGIC USE CATALOG workspace;
+# MAGIC -- All tables and views live in one schema
+# MAGIC USE SCHEMA sra_dashboard;
 
 # COMMAND ----------
 
@@ -20,27 +23,27 @@
 
 # MAGIC %sql
 # MAGIC
-# MAGIC CREATE OR REPLACE VIEW gold.date_ranges
+# MAGIC CREATE OR REPLACE VIEW date_ranges
 # MAGIC AS
 # MAGIC WITH snapshot AS (
-# MAGIC     SELECT CAST(MAX(releasedate) AS DATE) AS snapshot_date
-# MAGIC     FROM default.bronze
+# MAGIC     -- File names start with YYYYMMDD_HHMMSS
+# MAGIC     SELECT MAX(to_date(
+# MAGIC         regexp_extract(_source_file, '/([0-9]{8})_[^/]*$', 1), 'yyyyMMdd'
+# MAGIC     )) AS snapshot_date
+# MAGIC     FROM bronze
 # MAGIC )
 # MAGIC -- Each range includes releases AFTER start_after, up to and including snapshot_date
+# MAGIC -- We go back 2 and 8 days for "Last day" and "Last week" to count at least 1 and 7 *full* days before the snapshot
 # MAGIC SELECT
 # MAGIC     snapshot_date,
 # MAGIC     stack(5,
-# MAGIC         1, 'Last day',   date_sub(snapshot_date, 1),
-# MAGIC         2, 'Last week',  date_sub(snapshot_date, 7),
-# MAGIC         3, 'Last month', add_months(snapshot_date, -1),
-# MAGIC         4, 'Last year',  add_months(snapshot_date, -12),
-# MAGIC         5, 'All time',   CAST(NULL AS DATE)  -- no lower bound
-# MAGIC     ) AS (sort_order, date_range, start_after)
+# MAGIC         'Last day',   date_sub(snapshot_date, 2),
+# MAGIC         'Last week',  date_sub(snapshot_date, 8),
+# MAGIC         'Last month', add_months(snapshot_date, -1),
+# MAGIC         'Last year',  add_months(snapshot_date, -12),
+# MAGIC         'All time',   CAST(NULL AS DATE)  -- no lower bound
+# MAGIC     ) AS (date_range, start_after)
 # MAGIC FROM snapshot;
-
-# COMMAND ----------
-
-
 
 # COMMAND ----------
 
@@ -48,15 +51,14 @@
 # MAGIC ## Count values by date ranges
 # MAGIC
 # MAGIC This uses the bronze table so all unique values of `center_name`, `geo_loc_name_country_calc`, `instrument`, and `assay_type` are counted.
+# MAGIC Run this cell when needed to check the accuracy of values displayed in the dashboard.
 
 # COMMAND ----------
 
+# MAGIC %skip
 # MAGIC %sql
 # MAGIC
-# MAGIC CREATE OR REPLACE VIEW gold.counts
-# MAGIC AS
 # MAGIC SELECT
-# MAGIC     r.sort_order,
 # MAGIC     r.date_range,
 # MAGIC     r.snapshot_date,
 # MAGIC     COUNT(*) AS accessions,
@@ -68,11 +70,12 @@
 # MAGIC     COUNT(DISTINCT b.instrument) AS instruments,
 # MAGIC     COUNT(DISTINCT b.assay_type) AS assay_types,
 # MAGIC     COUNT(DISTINCT b.platform) AS platforms
-# MAGIC FROM default.bronze AS b
-# MAGIC JOIN gold.date_ranges AS r
+# MAGIC FROM bronze AS b
+# MAGIC JOIN date_ranges AS r
 # MAGIC     ON r.start_after IS NULL
-# MAGIC     OR CAST(b.releasedate AS DATE) > r.start_after
-# MAGIC GROUP BY r.sort_order, r.date_range, r.snapshot_date;
+# MAGIC     OR (CAST(b.releasedate AS DATE) > r.start_after
+# MAGIC         AND CAST(b.releasedate AS DATE) <= r.snapshot_date)
+# MAGIC GROUP BY r.date_range, r.snapshot_date;
 
 # COMMAND ----------
 
@@ -80,15 +83,17 @@
 # MAGIC ## Count accessions by groupings and date ranges
 # MAGIC
 # MAGIC This uses the silver table with infrequent values of `center_name`, `geo_loc_name_country_calc`, `instrument`, and `assay_type` renamed to "Other".
+# MAGIC
+# MAGIC HLL sketches were used to estimate distinct counts from groups, but we now assign all accessions (instead of groups) to date ranges to display exact counts in the dashboard. Therefore, keep this cell skipped.
 
 # COMMAND ----------
 
+# MAGIC %skip
 # MAGIC %sql
 # MAGIC
-# MAGIC CREATE OR REPLACE VIEW gold.accession_groups
+# MAGIC CREATE OR REPLACE VIEW accession_groups
 # MAGIC AS
 # MAGIC SELECT
-# MAGIC     r.sort_order,
 # MAGIC     r.date_range,
 # MAGIC     r.snapshot_date,
 # MAGIC     s.geo_loc_name_country_calc,
@@ -102,10 +107,11 @@
 # MAGIC     -- Mergeable distinct-count sketches; 14 is lgConfigK (higher is more accurate and larger)
 # MAGIC     hll_sketch_agg(s.biosample, 14) AS biosample_sketch,
 # MAGIC     hll_sketch_agg(s.bioproject, 14) AS bioproject_sketch
-# MAGIC FROM default.silver AS s
-# MAGIC JOIN gold.date_ranges AS r
+# MAGIC FROM silver AS s
+# MAGIC JOIN date_ranges AS r
 # MAGIC     ON r.start_after IS NULL
-# MAGIC     OR CAST(s.releasedate AS DATE) > r.start_after
+# MAGIC     OR (CAST(s.releasedate AS DATE) > r.start_after
+# MAGIC         AND CAST(s.releasedate AS DATE) <= r.snapshot_date)
 # MAGIC GROUP BY ALL;
 
 # COMMAND ----------
@@ -117,7 +123,7 @@
 
 # MAGIC %sql
 # MAGIC
-# MAGIC CREATE OR REPLACE VIEW sra_dashboard.gold.accessions_by_date_range
+# MAGIC CREATE OR REPLACE VIEW accessions_by_date_range
 # MAGIC AS
 # MAGIC -- One row per accession per date range that contains it: filter to ONE date_range when counting
 # MAGIC SELECT
@@ -129,7 +135,8 @@
 # MAGIC     s.instrument,
 # MAGIC     s.biosample,
 # MAGIC     s.bioproject
-# MAGIC FROM sra_dashboard.default.silver AS s
-# MAGIC JOIN sra_dashboard.gold.date_ranges AS r
+# MAGIC FROM silver AS s
+# MAGIC JOIN date_ranges AS r
 # MAGIC     ON r.start_after IS NULL
-# MAGIC     OR CAST(s.releasedate AS DATE) > r.start_after;
+# MAGIC     OR (CAST(s.releasedate AS DATE) > r.start_after
+# MAGIC         AND CAST(s.releasedate AS DATE) <= r.snapshot_date);
