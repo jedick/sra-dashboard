@@ -5,7 +5,7 @@ It visualizes the number of accessions, biosamples, and bioprojects grouped by c
 You can filter results to the last day, week, month, year or all time and select one or more groups for focused counts.
 [Click here](https://chnosz.net/sra-dashboard/) or on the image below to go to the live dashboard.
 
-<a href="https://chnosz.net/sra-dashboard/"><img src="https://chnosz.net/sra-dashboard/screenshot_01.png" alt="SRA Dashboard screenshot" width="90%"></a>
+<a href="https://chnosz.net/sra-dashboard/"><img src="https://chnosz.net/sra-dashboard/screenshot_01.png" alt="SRA Dashboard screenshot"></a>
 
 This repo provides data processing notebooks and dashboard code ready to load into Databricks.
 The code was developed using [Databricks Free Edition](https://www.databricks.com/learn/free-edition).

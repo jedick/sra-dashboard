@@ -17,37 +17,6 @@
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC ## Define date ranges used in counters and bar charts
-
-# COMMAND ----------
-
-# MAGIC %sql
-# MAGIC
-# MAGIC CREATE OR REPLACE VIEW date_ranges
-# MAGIC AS
-# MAGIC WITH snapshot AS (
-# MAGIC     -- File names start with YYYYMMDD_HHMMSS
-# MAGIC     SELECT MAX(to_date(
-# MAGIC         regexp_extract(_source_file, '/([0-9]{8})_[^/]*$', 1), 'yyyyMMdd'
-# MAGIC     )) AS snapshot_date
-# MAGIC     FROM bronze
-# MAGIC )
-# MAGIC -- Each range includes releases AFTER start_after, up to and including snapshot_date
-# MAGIC -- We go back 2 and 8 days for "Last day" and "Last week" to count at least 1 and 7 *full* days before the snapshot
-# MAGIC SELECT
-# MAGIC     snapshot_date,
-# MAGIC     stack(5,
-# MAGIC         'Last day',   date_sub(snapshot_date, 2),
-# MAGIC         'Last week',  date_sub(snapshot_date, 8),
-# MAGIC         'Last month', add_months(snapshot_date, -1),
-# MAGIC         'Last year',  add_months(snapshot_date, -12),
-# MAGIC         'All time',   CAST(NULL AS DATE)  -- no lower bound
-# MAGIC     ) AS (date_range, start_after)
-# MAGIC FROM snapshot;
-
-# COMMAND ----------
-
-# MAGIC %md
 # MAGIC ## Count values by date ranges
 # MAGIC
 # MAGIC This uses the bronze table so all unique values of `center_name`, `geo_loc_name_country_calc`, `instrument`, and `assay_type` are counted.
