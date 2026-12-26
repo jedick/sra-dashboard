@@ -5,7 +5,7 @@
       "displayName": "SRA Accessions",
       "config": {
         "version": "1.1",
-        "source": "-- Repeat each row once per \"Count of\" option so the selector can be an ordinary field filter.\n-- Always filter to ONE measure_name, or COUNT(1) is tripled.\n-- (The view already repeats accessions across date ranges, so filter to ONE date_range too.)\nSELECT * FROM workspace.sra_dashboard.accessions_by_date_range\nCROSS JOIN (VALUES ('Accessions'), ('Biosamples'), ('Bioprojects')) AS m(measure_name)",
+        "source": "-- Repeat each row once per \"Count of\" option so the selector can be an ordinary field filter.\n-- Always filter to ONE measure_name, or SUM(n_accessions) is doubled.\n-- Filter to ONE date_range too.\nSELECT\n    date_range,\n    snapshot_date,\n    geo_loc_name_country_calc,\n    center_name,\n    assay_type,\n    instrument,\n    bioproject,\n    accessions AS n_accessions, -- renamed to avoid a clash with the measure name\n    biosample_sketch,\n    measure_name\nFROM workspace.sra_dashboard.bioprojects_by_date_range\nCROSS JOIN (VALUES ('Accessions'), ('Biosamples'), ('Bioprojects')) AS m(measure_name)",
         "dimensions": [
           {
             "expr": "geo_loc_name_country_calc",
@@ -44,12 +44,12 @@
         "measures": [
           {
             "name": "accessions",
-            "expr": "COUNT(1)",
+            "expr": "SUM(n_accessions)",
             "displayName": "Accessions"
           },
           {
             "name": "biosamples",
-            "expr": "COUNT(DISTINCT biosample)",
+            "expr": "hll_sketch_estimate(hll_union_agg(biosample_sketch))",
             "displayName": "Biosamples"
           },
           {
@@ -59,7 +59,7 @@
           },
           {
             "name": "selected_count",
-            "expr": "-- Drives the count chart and the sort order of the percentage chart (which plots accessions).\n-- A dashboard variable used for this sort raised METRIC_VIEW_MISSING_MEASURE_FUNCTION.\nCASE\n    WHEN MAX(measure_name) = 'Accessions' THEN COUNT(1)\n    -- Distinct IDs: the inner CASE picks the column that matches the selection\n    ELSE COUNT(DISTINCT CASE measure_name\n        WHEN 'Biosamples' THEN biosample\n        WHEN 'Bioprojects' THEN bioproject\n    END)\nEND",
+            "expr": "-- Drives the count chart and the sort order of the percentage chart.\n-- A dashboard variable used for this sort raised METRIC_VIEW_MISSING_MEASURE_FUNCTION.\nCASE\n    WHEN MAX(measure_name) = 'Accessions' THEN SUM(n_accessions)\n    WHEN MAX(measure_name) = 'Biosamples' THEN hll_sketch_estimate(hll_union_agg(biosample_sketch))\n    ELSE COUNT(DISTINCT bioproject)\nEND",
             "comment": "Exact count for whichever measure_name the \"Count of\" selector has chosen.\n",
             "displayName": "Selected Count"
           }
@@ -544,7 +544,7 @@
                   "fields": []
                 },
                 "description": {
-                  "value": "Biosamples",
+                  "value": "Biosamples *",
                   "fields": []
                 }
               },
@@ -719,6 +719,29 @@
             "y": 1,
             "width": 3,
             "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "4623ffd6",
+            "spec": {
+              "widgetType": "text",
+              "version": 1,
+              "encodings": {
+                "text": {
+                  "lines": [
+                    "(\\*) Biosample counts are [HyperLogLog](https://en.wikipedia.org/wiki/HyperLogLog) estimates (typical error about 1%). Accession and Bioproject counts are exact."
+                  ],
+                  "fields": []
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 11,
+            "width": 2,
+            "height": 3
           }
         }
       ],

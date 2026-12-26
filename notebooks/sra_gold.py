@@ -86,10 +86,13 @@
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC ## Assign accessions to date ranges
+# MAGIC ## Assign accessions to date ranges (obsolete)
+# MAGIC
+# MAGIC We previously used this to feed the dashboard, but aggregating by bioproject (and dropping biosample counts) leads to a much smaller view.
 
 # COMMAND ----------
 
+# MAGIC %skip
 # MAGIC %sql
 # MAGIC
 # MAGIC CREATE OR REPLACE VIEW accessions_by_date_range
@@ -109,3 +112,51 @@
 # MAGIC     ON r.start_after IS NULL
 # MAGIC     OR (CAST(s.releasedate AS DATE) > r.start_after
 # MAGIC         AND CAST(s.releasedate AS DATE) <= r.snapshot_date);
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ## Count accessions by bioproject (and other grouping columns) and date range
+# MAGIC
+# MAGIC Most bioprojects have a single release date, country, center, assay type, and instrument, so this table is much smaller than the number of accessions.
+# MAGIC We do *not* include biosample in the grouping because that would expand the table to nearly the accession-level grouping.
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC
+# MAGIC CREATE OR REPLACE TABLE bioprojects_by_date_range
+# MAGIC AS
+# MAGIC SELECT
+# MAGIC     r.date_range,
+# MAGIC     r.snapshot_date,
+# MAGIC     s.bioproject,
+# MAGIC     s.releasedate,
+# MAGIC     s.geo_loc_name_country_calc,
+# MAGIC     s.center_name,
+# MAGIC     s.assay_type,
+# MAGIC     s.instrument,
+# MAGIC     -- GROUP BY ALL does not include the following aggregates
+# MAGIC     hll_sketch_agg(s.biosample, 14) AS biosample_sketch,
+# MAGIC     COUNT(*) AS accessions
+# MAGIC FROM silver AS s
+# MAGIC JOIN date_ranges AS r
+# MAGIC     ON r.start_after IS NULL
+# MAGIC     OR (CAST(s.releasedate AS DATE) > r.start_after
+# MAGIC         AND CAST(s.releasedate AS DATE) <= r.snapshot_date)
+# MAGIC GROUP BY ALL;
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC Display number of rows, unique bioprojects, and total accessions for all time
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC SELECT
+# MAGIC     COUNT(*) AS rows,
+# MAGIC     COUNT(DISTINCT(bioproject)) AS bioprojects,
+# MAGIC     SUM(accessions)
+# MAGIC FROM bioprojects_by_date_range
+# MAGIC WHERE date_range = "All time";
