@@ -5,7 +5,7 @@
       "displayName": "SRA Accessions",
       "config": {
         "version": "1.1",
-        "source": "-- Repeat each row once per \"Count of\" option so the selector can be an ordinary field filter.\n-- Always filter to ONE measure_name, or SUM(n_accessions) is doubled.\n-- Filter to ONE date_range too.\nSELECT\n    date_range,\n    snapshot_date,\n    geo_loc_name_country_calc,\n    center_name,\n    assay_type,\n    instrument,\n    bioproject,\n    accessions AS n_accessions, -- renamed to avoid a clash with the measure name\n    biosample_sketch,\n    measure_name\nFROM workspace.sra_dashboard.bioprojects_by_date_range\nCROSS JOIN (VALUES ('Accessions'), ('Biosamples'), ('Bioprojects')) AS m(measure_name)",
+        "source": "-- Repeat each row once per \"Count of\" option so the selector can be an ordinary field filter.\n-- Always filter to ONE measure_name, or SUM(n_accessions) is doubled.\n-- Filter to ONE date_range too.\nSELECT\n    date_range,\n    snapshot_date,\n    geo_loc_name_country_calc,\n    center_name,\n    assay_type,\n    instrument,\n    bioproject,\n    -- Renamed to avoid a clash with the measure name\n    accessions AS n_accessions,\n    biosample_sketch,\n    -- Render built_at (when gold table was built) as text so the displayed zone is explicit\n    date_format(to_utc_timestamp(built_at, current_timezone()), 'yyyy-MM-dd HH:mm \\'UTC\\'') AS built_at_utc,\n    -- When this table was materialized\n    date_format(to_utc_timestamp(current_timestamp(), current_timezone()), 'yyyy-MM-dd HH:mm \\'UTC\\'') AS materialized_at,\n    measure_name\nFROM workspace.sra_dashboard.bioprojects_by_date_range\nCROSS JOIN (VALUES ('Accessions'), ('Biosamples'), ('Bioprojects')) AS m(measure_name)",
         "dimensions": [
           {
             "expr": "geo_loc_name_country_calc",
@@ -39,6 +39,14 @@
           {
             "name": "measure_name",
             "expr": "measure_name"
+          },
+          {
+            "name": "built_at_utc",
+            "expr": "built_at_utc"
+          },
+          {
+            "name": "materialized_at",
+            "expr": "materialized_at"
           }
         ],
         "measures": [
@@ -343,7 +351,7 @@
               {
                 "name": "main_query",
                 "query": {
-                  "datasetName": "4711cfdc",
+                  "datasetName": "sra_accession_groups",
                   "fields": [
                     {
                       "name": "daily(snapshot_date)",
@@ -377,7 +385,13 @@
               "widgetType": "counter",
               "encodings": {
                 "period": {
-                  "fieldName": "daily(snapshot_date)"
+                  "fieldName": "daily(snapshot_date)",
+                  "format": {
+                    "type": "date",
+                    "date": "locale-short-month",
+                    "leadingZeros": true,
+                    "yearDisplay": "numeric"
+                  }
                 }
               },
               "data": {
@@ -386,7 +400,7 @@
             }
           },
           "position": {
-            "x": 8,
+            "x": 6,
             "y": 10,
             "width": 3,
             "height": 1
@@ -630,7 +644,7 @@
                     "\n",
                     "1. China and the UK have similar numbers of accessions and biosamples, but what about bioprojects? Individually click on the bars for China and the UK in the Count chart and watch the Bioprojects counter at the top of the page. Alternatively, change **Count of** to Bioprojects and look at the ordering in the Count chart.\n",
                     "2. What center specializes in amplicon sequencing? Change **Group by** to Center, multi-select (Ctrl-click or Shift-click) the bars for NCBI, Wellcome Sanger, and JGI in the Count chart, and find the assays in the Percent chart.\n",
-                    "3. How has Beijing Genomics Institute shifted its instrument usage? Change **Group by** to Center, **Color by** to Instrument, and scroll down the Count chart to select BGI. Adjust **Date range** (All time or Last month) and hover over the bars in the Percent plot to see the instrument names and accession counts."
+                    "3. How has instrument usage evolved at Beijing Genomics Institute? Change **Group by** to Center, **Color by** to Instrument, and scroll down the Count chart to select BGI. Adjust **Date range** to All time or Last month and hover over the bars in the Percent plot to see the instrument names and accession counts."
                   ],
                   "fields": []
                 }
@@ -640,8 +654,8 @@
           "position": {
             "x": 0,
             "y": 10,
-            "width": 8,
-            "height": 4
+            "width": 6,
+            "height": 5
           }
         },
         {
@@ -730,7 +744,9 @@
               "encodings": {
                 "text": {
                   "lines": [
-                    "(\\*) Biosample counts are [HyperLogLog](https://en.wikipedia.org/wiki/HyperLogLog) estimates (typical error about 1%). Accession and Bioproject counts are exact."
+                    "(\\*) Biosample counts are [HyperLogLog](https://en.wikipedia.org/wiki/HyperLogLog) estimates (typical error about 1%). Accession and Bioproject counts are exact.\n",
+                    "\n",
+                    "(†) Data ingestion and processing run daily at 09:30 UTC. The Refresh button does not trigger a new run, but regenerates the dashboard dataset from the prebuilt tables."
                   ],
                   "fields": []
                 }
@@ -738,10 +754,65 @@
             }
           },
           "position": {
-            "x": 8,
-            "y": 11,
-            "width": 2,
+            "x": 6,
+            "y": 12,
+            "width": 5,
             "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "b8687388",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "sra_accession_groups",
+                  "fields": [
+                    {
+                      "name": "first(built_at_utc)",
+                      "expression": "FIRST(`built_at_utc`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": false,
+                "showDescription": true,
+                "contentAlignment": "right",
+                "title": {
+                  "value": "Date",
+                  "fields": []
+                },
+                "description": {
+                  "value": "Tables built †",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "first(built_at_utc)",
+                  "style": {
+                    "fontSize": 14,
+                    "foreground": "#5F7281"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 11,
+            "width": 3,
+            "height": 1
           }
         }
       ],

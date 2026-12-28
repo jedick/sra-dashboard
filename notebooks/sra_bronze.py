@@ -85,11 +85,33 @@ if spark.catalog.tableExists(TABLE):
     rows = spark.table(TABLE).select("_source_file").distinct().collect()
     loaded = {os.path.basename(r._source_file) for r in rows}
 
-if available - loaded:
+new_snapshot = bool(available - loaded)
+
+if new_snapshot:
+    # Downstream queries count rows as accessions, so acc must be unique and non-null.
+    # Unity Catalog doesn't enforce UNIQUE or PRIMARY KEY, so check before overwriting.
+    bad_acc = (
+        df.groupBy("acc")
+        .count()
+        .filter(F.col("acc").isNull() | (F.col("count") > 1))
+        .limit(5)
+        # .collect() runs the lazy query. Without it, bad_acc is a DataFrame,
+        # which is always truthy, so the error below would be raised even with no bad rows.
+        .collect()
+    )
+    if bad_acc:
+        examples = [(r["acc"], r["count"]) for r in bad_acc]
+        raise ValueError(
+            f"bronze not updated: null or duplicate acc, e.g. (acc, rows) = {examples}"
+        )
+
     df.write.mode("overwrite").option("overwriteSchema", True).saveAsTable(TABLE)
     spark.sql(f"COMMENT ON TABLE {TABLE} IS 'Bronze table for SRA metadata'")
 else:
     print("No new snapshot")
+
+# Read by the If/else task. Not reached if the check or the write above raises.
+dbutils.jobs.taskValues.set(key="new_snapshot", value="true" if new_snapshot else "false")
 
 # COMMAND ----------
 

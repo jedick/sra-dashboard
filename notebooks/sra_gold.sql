@@ -93,7 +93,9 @@ SELECT
     -- GROUP BY ALL does not include the count or hll aggregates
     COUNT(*) AS accessions,
     -- Mergeable distinct-count sketches; 14 is lgConfigK (higher is more accurate and larger)
-    hll_sketch_agg(s.biosample, 14) AS biosample_sketch
+    hll_sketch_agg(s.biosample, 14) AS biosample_sketch,
+    -- When this gold table was built
+    current_timestamp() AS built_at
 FROM silver AS s
 JOIN date_ranges AS r
     ON r.start_after IS NULL

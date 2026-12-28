@@ -16,13 +16,35 @@ The code was developed using [Databricks Free Edition](https://www.databricks.co
 
 - Create a workspace (`SRA Dashboard`) on Databricks
 - Upload all files in `notebooks` to the workspace
-- Run the notebooks in this order: bronze, silver, gold
 - No separate data download step is needed; the bronze notebook ingests the SRA metadata directly from S3
+- Manual workflow: Run the notebooks in this order: bronze, silver, gold
+  - Do this once to confirm the setup is working, then create a scheduled job
+
+### Create and schedule a Lakeflow job
+- In **Jobs & Pipelines**, create a new job (`sra-dashboard-job`)
+- Add a **Notebook** task (`bronze`) and select the path (`Workspace/SRA Dashboard/sra_bronze`)
+- Add an **If/else condition** task (`has_new_snapshot`) that depends on `bronze`
+  - Add the condition `{{tasks.bronze.values.new_snapshot}} == true`
+  - Leave **Run if dependencies** as All succeeded (the default) for this and the following tasks
+- Add two more notebook tasks with the following additional settings:
+  - `silver`: **Depends on** the outcome of `has-new-snapshot` is true
+  - `gold`: **Depends on** `silver`
+- Under **Schedules & Triggers**, add Scheduled trigger to run job every day
+- To try it out, click **Run now** then switch to the **Runs** tab to monitor execution
+  - If no new snapshot is available, `silver` and `gold` will show as *Excluded* rather than *Failed* in the run graph
+
+Scheduling
+- SRA metadata snapshots are refreshed daily at about 09:00 UTC
+- Schedule `sra-dashboard-job` to run daily at 09:30
+- [optional] Schedule dashboard dataset materialization to run daily at 10:00
+  - In our tests, scheduled materialization has a small effect on dashboard performance
+    and may make the *Refresh* button appear unresponsive (the *Updated at* time doesn't change after pressing the button).
 
 ### Dashboard
 
 - Import `dashboard/SRA Dashboard.lvdash.json` as a new dashboard on Databricks
 - In the Dashboard UI, update field names that are not exported in the `lvdash.json` file: Country, Center, Assay, Instrument
+- After publishing the dashboard (see below), refresh it to show the last-pulled snapshot from the Lakeflow job
 
 ## Embed on external website
 
@@ -85,3 +107,7 @@ The detailed instructions below are for a dashboard viewer at https://example.or
 [Basic dashboard embedding | Databricks](https://docs.databricks.com/aws/en/dashboards/share/embedding/basic) - Easy deployment, but requires Databricks login
 <br>
 [Dashboard embedding for external users | Databricks](https://docs.databricks.com/aws/en/dashboards/share/embedding/external-embed) - More complex setup, no Databricks login required
+<br>
+[Dashboard optimization and caching | Databricks](https://docs.databricks.com/aws/en/dashboards/caching) - How dashboard datasets are cached and refreshed
+<br>
+[Configure task dependencies | Databricks](https://docs.databricks.com/aws/en/jobs/run-if) - Run conditions for skipping tasks (marking them Excluded rather than Failed)
