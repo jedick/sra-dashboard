@@ -17,6 +17,9 @@
 # MAGIC files = dbutils.fs.ls(SOURCE)
 # MAGIC print(len(files), "files,", sum(f.size for f in files) / 1e9, "GB")
 # MAGIC
+# MAGIC print("Example file:")
+# MAGIC print(files[0].path)
+# MAGIC
 # MAGIC # Listing can succeed when reading fails, so read some rows too
 # MAGIC spark.read.parquet(SOURCE).select("acc", "organism").limit(5).show()
 

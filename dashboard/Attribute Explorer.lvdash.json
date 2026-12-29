@@ -1,0 +1,489 @@
+{
+  "datasets": [
+    {
+      "name": "225f0b58",
+      "displayName": "Bioproject Attributes",
+      "queryLines": [
+        "WITH input AS (\n",
+        "  SELECT\n",
+        "    trim(:term) AS raw_term,\n",
+        "    -- Literal modes: keep only letters, digits, and _ (spaces become _)\n",
+        "    -- This prevents an empty box or a character like `(`` from matching everything or breaking the regex\n",
+        "    regexp_replace(replace(lower(trim(:term)), ' ', '_'), '[^a-z0-9_]', '') AS clean_term\n",
+        "),\n",
+        "search AS (\n",
+        "  SELECT\n",
+        "    CASE :match_mode\n",
+        "      WHEN 'whole word'    THEN concat('(^|_)', clean_term, '(_|$)')\n",
+        "      WHEN 'start of word' THEN concat('(^|_)', clean_term)\n",
+        "      WHEN 'end of word'   THEN concat(clean_term, '(_|$)')\n",
+        "      WHEN 'partial'       THEN clean_term\n",
+        "      WHEN 'regex'         THEN concat('(?i)', raw_term)    -- used as typed, ignoring case\n",
+        "    END AS pattern,\n",
+        "    CASE WHEN :match_mode = 'regex' THEN raw_term ELSE clean_term END AS effective_term\n",
+        "  FROM input\n",
+        ")\n",
+        "SELECT f.*\n",
+        "FROM workspace.sra_dashboard.bioproject_attribute_facets AS f\n",
+        "CROSS JOIN search AS s\n",
+        "WHERE s.effective_term <> ''               -- an empty search returns nothing\n",
+        "  AND f.attribute RLIKE s.pattern"
+      ],
+      "parameters": [
+        {
+          "displayName": "term",
+          "keyword": "term",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "age"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "displayName": "match_mode",
+          "keyword": "match_mode",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "whole word"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "f8573399",
+      "displayName": "Attributes",
+      "layout": [
+        {
+          "widget": {
+            "name": "term",
+            "queries": [
+              {
+                "name": "parameter_dashboards/01f2025db99b1bf395b91bf873521a41/datasets/01f2025dcb1f1d749077c2aca7be975d_term",
+                "query": {
+                  "datasetName": "225f0b58",
+                  "parameters": [
+                    {
+                      "name": "term",
+                      "keyword": "term"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Term",
+                  "fields": []
+                }
+              },
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "parameterName": "term",
+                    "queryName": "parameter_dashboards/01f2025db99b1bf395b91bf873521a41/datasets/01f2025dcb1f1d749077c2aca7be975d_term"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 4,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "country",
+            "queries": [
+              {
+                "name": "dashboards/01f2025db99b1bf395b91bf873521a41/datasets/01f2025dcb1f1d749077c2aca7be975d_country",
+                "query": {
+                  "datasetName": "225f0b58",
+                  "fields": [
+                    {
+                      "name": "country",
+                      "expression": "`country`"
+                    },
+                    {
+                      "name": "country_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Country",
+                  "fields": []
+                }
+              },
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "country",
+                    "queryName": "dashboards/01f2025db99b1bf395b91bf873521a41/datasets/01f2025dcb1f1d749077c2aca7be975d_country"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 4,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "assay-type",
+            "queries": [
+              {
+                "name": "dashboards/01f2025db99b1bf395b91bf873521a41/datasets/01f2025dcb1f1d749077c2aca7be975d_assay_type",
+                "query": {
+                  "datasetName": "225f0b58",
+                  "fields": [
+                    {
+                      "name": "assay_type",
+                      "expression": "`assay_type`"
+                    },
+                    {
+                      "name": "assay_type_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Assay type",
+                  "fields": []
+                }
+              },
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "assay_type",
+                    "queryName": "dashboards/01f2025db99b1bf395b91bf873521a41/datasets/01f2025dcb1f1d749077c2aca7be975d_assay_type"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 3,
+            "width": 4,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "attributes-match-for",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "225f0b58",
+                  "fields": [
+                    {
+                      "name": "countdistinct(bioproject)",
+                      "expression": "COUNT(DISTINCT `bioproject`)"
+                    },
+                    {
+                      "name": "attribute",
+                      "expression": "`attribute`"
+                    }
+                  ],
+                  "disaggregated": false,
+                  "orders": [
+                    {
+                      "direction": "DESC",
+                      "expression": "COUNT(DISTINCT `bioproject`)"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "frame_title_q_dashboards/01f2025db99b1bf395b91bf873521a41/datasets/01f2025dcb1f1d749077c2aca7be975d",
+                "query": {
+                  "datasetName": "225f0b58",
+                  "fields": [
+                    {
+                      "name": "ref1",
+                      "expression": "COUNT(DISTINCT `attribute`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "{{ field:ref1 }} attributes with {{ filter:match }} match for <span style=\"font-style:italic\">{{ filter:term }}</span>",
+                  "fields": [
+                    {
+                      "queryName": "frame_title_q_dashboards/01f2025db99b1bf395b91bf873521a41/datasets/01f2025dcb1f1d749077c2aca7be975d",
+                      "fieldName": "ref1"
+                    }
+                  ]
+                }
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "countdistinct(bioproject)",
+                  "axis": {
+                    "title": "Count of Bioprojects"
+                  },
+                  "scale": {
+                    "type": "quantitative",
+                    "fn": {
+                      "type": "symlog"
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "attribute",
+                  "scale": {
+                    "type": "categorical",
+                    "categorySize": {
+                      "type": "number-of-categories",
+                      "number": 20
+                    },
+                    "sort": {
+                      "by": "measure-reversed",
+                      "measure": {
+                        "fieldName": "countdistinct(bioproject)"
+                      }
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 0,
+            "width": 8,
+            "height": 10
+          }
+        },
+        {
+          "widget": {
+            "name": "results-table-click-menu-download",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "225f0b58",
+                  "fields": [
+                    {
+                      "name": "bioproject",
+                      "expression": "`bioproject`"
+                    },
+                    {
+                      "name": "attribute",
+                      "expression": "`attribute`"
+                    },
+                    {
+                      "name": "assay_type",
+                      "expression": "`assay_type`"
+                    },
+                    {
+                      "name": "country",
+                      "expression": "`country`"
+                    },
+                    {
+                      "name": "n_accessions",
+                      "expression": "`n_accessions`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Results table - use the**⋮**menu to expand or download **➡**",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "bioproject"
+                  },
+                  {
+                    "fieldName": "attribute"
+                  },
+                  {
+                    "fieldName": "assay_type"
+                  },
+                  {
+                    "fieldName": "country"
+                  },
+                  {
+                    "fieldName": "n_accessions"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 4,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "match",
+            "queries": [
+              {
+                "name": "parameter_dashboards/01f2025db99b1bf395b91bf873521a41/datasets/01f2025dcb1f1d749077c2aca7be975d_match_mode",
+                "query": {
+                  "datasetName": "225f0b58",
+                  "parameters": [
+                    {
+                      "name": "match_mode",
+                      "keyword": "match_mode"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Match",
+                  "fields": []
+                }
+              },
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "parameterName": "match_mode",
+                    "queryName": "parameter_dashboards/01f2025db99b1bf395b91bf873521a41/datasets/01f2025dcb1f1d749077c2aca7be975d_match_mode"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 4,
+            "height": 1
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "canvasBackgroundColor": {
+        "light": "#F1F4EE",
+        "dark": "#1F272D"
+      },
+      "widgetBackgroundColor": {
+        "light": "#FFFFFF",
+        "dark": "#11171C"
+      },
+      "widgetBorderColor": {
+        "light": "#D5DDD0"
+      },
+      "fontColor": {
+        "light": "#1D2B24",
+        "dark": "#E8ECF0"
+      },
+      "selectionColor": {
+        "light": "#D99A2B",
+        "dark": "#8ACAFF"
+      },
+      "visualizationColors": [
+        "#3F7F93",
+        "#D99A2B",
+        "#5A9E4B",
+        "#B5563C",
+        "#1F5C45",
+        "#E3B98F",
+        "#7A5C8E",
+        "#A8B545",
+        "#6B6F6A",
+        "#C97B9A"
+      ],
+      "widgetHeaderAlignment": "LEFT",
+      "widgetCornerRadius": 8,
+      "fontSettings": {
+        "base": {
+          "fontColor": {
+            "light": "#1D2B24",
+            "dark": "#E8ECF0"
+          }
+        }
+      },
+      "gridLineColor": {
+        "light": "#E3E8DF"
+      },
+      "axisLineColor": {
+        "light": "#8A968C"
+      }
+    },
+    "applyModeEnabled": false
+  }
+}
