@@ -5,23 +5,25 @@
 # ///
 # MAGIC %md
 # MAGIC ### Test S3 access and explore data
+# MAGIC
+# MAGIC NOTE: Don't skip this cell.
+# MAGIC Leave it active so runs show the example filename even on days when there is no new snapshot.
+# MAGIC
+# MAGIC The timestamp (UTC) in the upstream filename can help determine the best time to schedule the job.
 
 # COMMAND ----------
 
-# MAGIC %skip
-# MAGIC
-# MAGIC # Test S3 access with dbutils.fs
-# MAGIC
-# MAGIC SOURCE = "s3://sra-pub-metadata-us-east-1/sra/metadata/"
-# MAGIC
-# MAGIC files = dbutils.fs.ls(SOURCE)
-# MAGIC print(len(files), "files,", sum(f.size for f in files) / 1e9, "GB")
-# MAGIC
-# MAGIC print("Example file:")
-# MAGIC print(files[0].path)
-# MAGIC
-# MAGIC # Listing can succeed when reading fails, so read some rows too
-# MAGIC spark.read.parquet(SOURCE).select("acc", "organism").limit(5).show()
+# Test S3 access with dbutils.fs
+SOURCE = "s3://sra-pub-metadata-us-east-1/sra/metadata/"
+
+files = dbutils.fs.ls(SOURCE)
+print(len(files), "files,", sum(f.size for f in files) / 1e9, "GB")
+
+print("Example file:")
+print(files[0].path)
+
+# Listing can succeed when reading fails, so read some rows too
+spark.read.parquet(SOURCE).select("acc", "organism").limit(5).show()
 
 # COMMAND ----------
 

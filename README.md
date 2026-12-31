@@ -25,20 +25,22 @@ The code was developed using [Databricks Free Edition](https://www.databricks.co
 - Add a **Notebook** task (`bronze`) and select the path (`Workspace/SRA Dashboard/bronze`)
 - Add an **If/else condition** task (`has_new_snapshot`) that depends on `bronze`
   - Add the condition `{{tasks.bronze.values.new_snapshot}} == true`
-  - Leave **Run if dependencies** as All succeeded (the default) for this and the following tasks
+  - Leave **Run if dependencies** as all succeeded (the default) for this and the following tasks
 - Add three more notebook tasks with the following additional settings:
   - `silver` and `gold_attributes`: **Depends on** the outcome of `has-new-snapshot` is true
   - `gold_accessions`: **Depends on** `silver`
-- Under **Schedules & Triggers**, add Scheduled trigger to run job every day
+- Under **Schedules & Triggers**, add a scheduled trigger to run job every day
+- Under **Job details**, turn off performance optimization to reduce cost
 - To try it out, click **Run now** then switch to the **Runs** tab to monitor execution
   - If no new snapshot is available, `silver` and `gold` will show as *Excluded* rather than *Failed* in the run graph
 
 <img src="https://chnosz.net/sra-dashboard/img/sra-dashboard-job_v01.png" alt="SRA Dashboard job" width="90%">
 
-Scheduling
-- SRA metadata snapshots are refreshed daily at about 09:00 UTC
-- Schedule `sra-dashboard-job` to run daily at 09:30
-- [optional] Schedule dashboard dataset materialization to run daily at 10:00
+#### Scheduling
+
+- Upstream SRA metadata snapshots are refreshed daily at ca. 9-10 AM UTC
+- Schedule `sra-dashboard-job` to run daily at 10:30 UTC
+- [optional] Schedule dashboard dataset materialization to run daily at 11:00 UTC
   - In our tests, scheduled materialization has a small effect on dashboard performance
     and may make the *Refresh* button appear unresponsive (the *Updated at* time doesn't change after pressing the button).
 
