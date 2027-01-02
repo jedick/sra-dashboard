@@ -27,7 +27,7 @@ The code was developed using [Databricks Free Edition](https://www.databricks.co
   - Add the condition `{{tasks.bronze.values.new_snapshot}} == true`
   - Leave **Run if dependencies** as all succeeded (the default) for this and the following tasks
 - Add three more notebook tasks with the following additional settings:
-  - `silver` and `gold_attributes`: **Depends on** the outcome of `has-new-snapshot` is true
+  - `silver` and `gold_attributes`: **Depends on** the outcome of `has_new_snapshot` is true
   - `gold_accessions`: **Depends on** `silver`
 - Under **Schedules & Triggers**, add a scheduled trigger to run job every day
 - Under **Job details**, turn off performance optimization to reduce cost
@@ -35,6 +35,18 @@ The code was developed using [Databricks Free Edition](https://www.databricks.co
   - If no new snapshot is available, `silver` and `gold` will show as *Excluded* rather than *Failed* in the run graph
 
 <img src="https://chnosz.net/sra-dashboard/img/sra-dashboard-job_v01.png" alt="SRA Dashboard job" width="90%">
+
+### Declarative pipeline to replace the job (WIP)
+
+- Source files are in `sra-dashboard-pipeline`
+- Lakeflow job vs. declarative pipeline:
+  - Similar total task time running on the same snapshot:
+    94 min for the job and 100 min for the pipeline (both in performance-optimized mode)
+  - The work shifted from writing `silver` (no longer stored) to the change-data-capture step in `bronze`
+  - The pipeline wrote 0.2 GB vs. 28.5 GB
+  - The pipeline removes the If/else task (now inferred from the code), but adds CDC logic to maintain
+  - Adds a guard in the snapshot query to reject short and empty snapshots
+  - Adds one data-quality expectation (non-null `attribute`)
 
 #### Scheduling
 
